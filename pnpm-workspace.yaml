@@ -1,0 +1,8 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# Pacotes que precisam rodar script de instalação (binários nativos).
+onlyBuiltDependencies:
+  - esbuild
+  - workerd

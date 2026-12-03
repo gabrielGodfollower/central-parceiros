@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "padrao",
+  "description": "Permissões da janela principal. Cada etapa só adiciona o que usar.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

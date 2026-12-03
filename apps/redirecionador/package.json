@@ -1,0 +1,19 @@
+{
+  "name": "@central/redirecionador",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Cloudflare Worker: recebe o clique no link curto, registra e redireciona (24h, independente do PC).",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@central/contratos": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261201.1",
+    "wrangler": "^4.170.0"
+  }
+}
