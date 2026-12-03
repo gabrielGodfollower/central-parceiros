@@ -35,3 +35,7 @@ Registro curto do que foi decidido e por quê. Mudança de stack só com nova en
 | 03/12/2026 | Clique em link desativado não é gravado (página "Essa oferta acabou") | O número no dashboard é de quem chegou na loja. |
 | 03/12/2026 | Publicação do Worker pelo GitHub Actions (botão "Run workflow") | Sem terminal nem instalação no PC; os 3 secrets ficam no GitHub e na Cloudflare, nunca no código. |
 | 03/12/2026 | Teste ponta a ponta no CI: Worker no runtime da Cloudflare (`wrangler dev`) + função SQL num Postgres | Pegou um erro que os testes de unidade não pegavam (o runtime recusa exports que não sejam handlers). |
+| 03/12/2026 | Nome de apresentação **Vitrine Studio** (monograma VS) e visual aprovado pelo Pit (prévia do ChatGPT) | Só o que a pessoa vê muda; repositório, identificador do app (`com.centralparceiros.app`) e chaves internas continuam. |
+| 03/12/2026 | Programa sem números de demonstração: telas vazias explicam o que vai aparecer | Número inventado no dashboard confunde e pode virar argumento errado com a parceira. |
+| 03/12/2026 | Login por e-mail e senha (Supabase Auth) com sessão no Cofre do Windows, em pedaços de 1.000 caracteres | O Cofre aceita no máximo 2.560 bytes por credencial; a sessão do Supabase pode passar disso. Contas criadas pelo admin, cadastro aberto desligado. |
+| 03/12/2026 | Diálogo único (`<dialog>` nativo) com cores do tema | Corrige o modal preto com texto escuro da prévia e dá Esc, foco preso e volta do foco de graça. |

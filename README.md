@@ -1,8 +1,8 @@
-# Central Parceiros
+# Vitrine Studio (repositório central-parceiros)
 
 Programa para Windows que transforma um link de produto em oferta pronta para divulgar: troca pela tag de afiliado, gera texto e arte, envia para o Telegram, prepara o WhatsApp e os Stories, e conta os cliques 24 horas por dia num redirecionador na nuvem.
 
-> Situação: **Etapa 2 (banco)**. O programa abre, reconhece a loja de um link e troca o tema. As funções de verdade entram etapa por etapa (veja `docs/arquitetura.md`).
+> Situação: **Etapa 4 (programa)**. Login, menu lateral e as 7 telas com o visual Vitrine Studio; o redirecionador de cliques já está no ar. As funções de verdade entram etapa por etapa (veja `docs/arquitetura.md`). Primeiro acesso: `docs/primeiro-acesso.md`.
 
 ## Estrutura
 
