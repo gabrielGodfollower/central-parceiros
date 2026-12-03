@@ -55,5 +55,6 @@ só `'wasm-unsafe-eval'`, que libera WebAssembly e **não** libera `eval` de Jav
 
 ## Fica para depois
 
-- **Abrir no celular** (QR code com página temporária para salvar o story no celular): PR separado (6b).
+O "Abrir no celular" (QR code) está em `docs/abrir-no-celular.md`.
+
 - Buscar a foto e o preço sozinhos pelo link: depende de API oficial de cada loja.

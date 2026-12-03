@@ -54,3 +54,9 @@ Registro curto do que foi decidido e por quê. Mudança de stack só com nova en
 | 03/12/2026 | Cabeçalho da arte "Ofertas da <apelido do perfil>" | Cada perfil sai com o próprio nome, sem configurar nada. |
 | 03/12/2026 | Janela com `dragDropEnabled: false` | Sem isso o Tauri segura o arquivo arrastado e a tela não recebe a foto. |
 | 03/12/2026 | "Abrir no celular" (QR) em PR separado, depois da Etapa 6 | Precisa de Storage, página temporária no Worker e migração; PR menor para revisar. |
+| 03/12/2026 | Story no celular por pasta pública do Storage com nome sorteado (128 bits), sem listagem; só o dono vê e apaga | Sem chave no Worker e sem página de login no celular. A imagem e o link vão ser públicos no Instagram de qualquer jeito. |
+| 03/12/2026 | Página `/c/<código>` no próprio redirecionador, imagem servida pelo Worker | Mesmo endereço da página: "Salvar imagem" (compartilhar com arquivo) funciona sem liberar outro site na CSP. |
+| 03/12/2026 | Validade de 24 h pela data de gravação do Storage; o programa apaga os vencidos da conta a cada envio | Data que o programa não controla. Sem agendamento novo na nuvem. |
+| 03/12/2026 | Link do adesivo só aparece se for link curto do próprio redirecionador ou `https` de loja atendida | Conta invadida não transforma a página em atalho para golpe. |
+| 03/12/2026 | "Abrir no celular" só liga depois de gerar o link do Stories; mesma arte e mesmo link reabrem o mesmo QR | A página sempre leva o link certo, e clicar de novo não enche a pasta. |
+| 03/12/2026 | QR code pela biblioteca `uqr`, desenhado como SVG na tela, preto no branco também no tema escuro | Biblioteca pequena e sem dependências; câmera lê melhor preto no branco. |

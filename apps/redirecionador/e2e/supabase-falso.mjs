@@ -1,12 +1,35 @@
 // Imita a rota RPC do PostgREST (/rest/v1/rpc/registrar_clique) chamando a função de verdade
 // num Postgres local, com o papel anon. Só para o teste ponta a ponta; nunca aponta para o Supabase.
-// Uso: node supabase-falso.mjs <url-do-banco> <porta>
+// Também imita o endereço público do Storage (pasta "celular") servindo arquivos de uma pasta local,
+// com a data do arquivo no last-modified, como o Storage faz.
+// Uso: node supabase-falso.mjs <url-do-banco> <porta> <pasta-do-storage>
 //   POST /__cair   → passa a responder 503 (Supabase fora)
 //   POST /__voltar → volta ao normal
 import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
-const [URL_BANCO, PORTA = '54321'] = process.argv.slice(2);
+const [URL_BANCO, PORTA = '54321', PASTA_STORAGE] = process.argv.slice(2);
+const PUBLICO_CELULAR = '/storage/v1/object/public/celular/';
+const TIPOS = { '.png': 'image/png', '.json': 'application/json' };
+
+function servirStorage(req, res) {
+  const nome = req.url.slice(PUBLICO_CELULAR.length);
+  const arquivo = PASTA_STORAGE && /^[A-Za-z0-9_-]{22}\.(png|json)$/.test(nome) ? path.join(PASTA_STORAGE, nome) : null;
+  if (!arquivo || !fs.existsSync(arquivo)) {
+    // Como o Storage: arquivo que não existe vem como 400.
+    res.writeHead(400, { 'content-type': 'application/json' });
+    return res.end('{"statusCode":"404","error":"not_found","message":"Object not found"}');
+  }
+  const info = fs.statSync(arquivo);
+  res.writeHead(200, {
+    'content-type': TIPOS[path.extname(arquivo)],
+    'content-length': info.size,
+    'last-modified': info.mtime.toUTCString(),
+  });
+  res.end(req.method === 'HEAD' ? undefined : fs.readFileSync(arquivo));
+}
 const CHAVE_PUBLICA = 'sb_publishable_local';
 const PARAMETROS = ['p_chave', 'p_slug', 'p_evento', 'p_tipo', 'p_ocorrido_em', 'p_pais', 'p_aparelho', 'p_origem'];
 let fora = false;
@@ -27,6 +50,9 @@ http
       if (fora) {
         res.writeHead(503);
         return res.end('{}');
+      }
+      if (req.url.startsWith(PUBLICO_CELULAR) && (req.method === 'GET' || req.method === 'HEAD')) {
+        return servirStorage(req, res);
       }
       // Como o Supabase: chave publishable só no apikey; Authorization com ela seria recusado.
       if (

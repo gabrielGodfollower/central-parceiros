@@ -7,6 +7,9 @@ import { App } from './App.tsx';
 import { PAGINAS } from './componentes/navegacao.ts';
 import type { Servicos } from './servicos/afiliados.ts';
 import { explicarErroLogin, type Acesso, type Autenticacao, type Usuario } from './servicos/autenticacao.ts';
+import type { EnvioCelular } from './servicos/celular.ts';
+
+const ENDERECO_CELULAR = 'https://links.exemplo.com/c/Ab3_kQ9-xYz12345678901';
 
 // jsdom não implementa showModal/close do <dialog> nem URL.createObjectURL.
 let urls = 0;
@@ -75,7 +78,10 @@ function servicosFalsos(op: { dados?: DadosPorLoja; disponivel?: boolean; segred
       return { src: 'data:image/jpeg;base64,AAAA', largura: 800, altura: 600 };
     }),
   };
-  return { banco, ponte, arte } satisfies Servicos;
+  const celular = {
+    enviar: vi.fn(async (_envio: EnvioCelular) => ({ endereco: ENDERECO_CELULAR, expiraEm: new Date('2026-12-04T21:00:00Z') })),
+  };
+  return { banco, ponte, arte, celular } satisfies Servicos;
 }
 
 async function abrirLogado(acesso?: Acesso, servicos = servicosFalsos()) {
@@ -679,6 +685,90 @@ describe('Nova oferta: foto do produto', () => {
     fireEvent.change(screen.getByLabelText('Link do produto'), { target: { value: 'https://produto.mercadolivre.com.br/MLB-987654321-outro' } });
     expect(painelCanal().queryByRole('button', { name: 'Trocar foto' })).toBeNull();
     expect(document.querySelector('.miniatura img')).toBeNull();
+  });
+});
+
+describe('Nova oferta: abrir no celular', () => {
+  async function gerarLinkStories() {
+    fireEvent.click(painelCanal().getByRole('button', { name: 'Gerar link do Stories' }));
+    return ((await painelCanal().findByLabelText('Link do Stories')) as HTMLTextAreaElement).value;
+  }
+  const botaoCelular = () => painelCanal().getByRole('button', { name: 'Abrir no celular' }) as HTMLButtonElement;
+
+  it('só libera depois de gerar o link do Stories (a página leva o link do adesivo)', async () => {
+    const servicos = servicosFalsos({ dados: DADOS_ML });
+    await abrirLogado(undefined, servicos);
+    await preencherProduto();
+    expect(botaoCelular().disabled).toBe(true);
+    expect(botaoCelular().title).toContain('Gere o link do Stories antes');
+    expect(painelCanal().getByText(/Gere o link do Stories para abrir o story no celular/)).toBeTruthy();
+    await gerarLinkStories();
+    expect(botaoCelular().disabled).toBe(false);
+    expect(painelCanal().queryByText(/Gere o link do Stories para abrir o story no celular/)).toBeNull();
+  });
+
+  it('manda o story com o link do adesivo e mostra o QR code com o endereço', async () => {
+    const copiar = vi.fn(async () => {});
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: copiar }, configurable: true });
+    const servicos = servicosFalsos({ dados: DADOS_ML });
+    await abrirLogado(undefined, servicos);
+    await preencherProduto({ nome: 'Fone Bluetooth XT-500' });
+    const link = await gerarLinkStories();
+    fireEvent.click(botaoCelular());
+
+    const dialogo = within(await screen.findByRole('dialog', { name: 'Abrir no celular' }));
+    expect(servicos.arte.png).toHaveBeenCalledWith(expect.objectContaining({ formato: 'story' }));
+    expect(servicos.celular.enviar).toHaveBeenCalledWith({ png: expect.any(Uint8Array), link, nome: 'fone-bluetooth-xt-500-story' });
+    const qr = dialogo.getByRole('img', { name: 'QR code da página do story no celular' });
+    expect(qr.querySelector('path')?.getAttribute('d')).toMatch(/^M\d+ \d+h\d+v1h-\d+z/);
+    expect((dialogo.getByLabelText('Endereço da página no celular') as HTMLTextAreaElement).value).toBe(ENDERECO_CELULAR);
+    expect(dialogo.getByText(/Vale por 24 horas, até 04\/12/)).toBeTruthy();
+
+    fireEvent.click(dialogo.getByRole('button', { name: 'Copiar link para a parceira' }));
+    await waitFor(() => expect(copiar).toHaveBeenCalledWith(ENDERECO_CELULAR));
+    expect(await dialogo.findByRole('button', { name: 'Link copiado' })).toBeTruthy();
+  });
+
+  it('reabrir com a mesma arte não manda de novo; mudar a arte manda outra', async () => {
+    const servicos = servicosFalsos({ dados: DADOS_ML });
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-03T21:05:00Z') });
+    try {
+      await abrirLogado(undefined, servicos);
+      await preencherProduto();
+      await gerarLinkStories();
+      fireEvent.click(botaoCelular());
+      const dialogo = within(await screen.findByRole('dialog', { name: 'Abrir no celular' }));
+      fireEvent.click(dialogo.getByRole('button', { name: 'Pronto' }));
+      fireEvent.click(botaoCelular());
+      await screen.findByRole('dialog', { name: 'Abrir no celular' });
+      expect(servicos.celular.enviar).toHaveBeenCalledTimes(1);
+
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'Abrir no celular' })).getByRole('button', { name: 'Pronto' }));
+      fireEvent.change(screen.getByLabelText('Sua frase (opcional)'), { target: { value: 'Uso todo dia' } });
+      await waitFor(() => expect(botaoCelular().disabled).toBe(false));
+      fireEvent.click(botaoCelular());
+      await waitFor(() => expect(servicos.celular.enviar).toHaveBeenCalledTimes(2));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('erro ao mandar aparece em português e não abre o QR code', async () => {
+    const servicos = servicosFalsos({ dados: DADOS_ML });
+    servicos.celular.enviar.mockRejectedValueOnce(new Error('Sem conexão com o servidor. Confira a internet e tente de novo.'));
+    await abrirLogado(undefined, servicos);
+    await preencherProduto();
+    await gerarLinkStories();
+    fireEvent.click(botaoCelular());
+    expect((await painelCanal().findByRole('alert')).textContent).toContain('Sem conexão');
+    expect(screen.queryByRole('dialog', { name: 'Abrir no celular' })).toBeNull();
+  });
+
+  it('WhatsApp e Telegram não têm o botão (o celular é para o story)', async () => {
+    await abrirLogado(undefined, servicosFalsos({ dados: DADOS_ML }));
+    await preencherProduto();
+    fireEvent.click(screen.getByRole('tab', { name: 'WhatsApp' }));
+    expect(painelCanal().queryByRole('button', { name: 'Abrir no celular' })).toBeNull();
   });
 });
 

@@ -7,6 +7,7 @@
 //   3. Supabase fora: com cópia, o link continua funcionando e o clique vai para a fila (KV),
 //      enviada pelo agendamento a cada 10 minutos. Sem cópia, página "tente de novo".
 // GET /saude: verificação simples (não chama o banco).
+// GET /c/...: página "Abrir no celular" (story + link do adesivo, 24 h), em celular.ts.
 
 import { REGRA_SLUG, SLUGS_RESERVADOS } from '@central/contratos';
 import {
@@ -19,11 +20,12 @@ import {
   PREFIXO_PENDENTE,
   type ArmazemKv,
 } from './armazem.ts';
+import { criarCelular, lerRotaCelular } from './celular.ts';
 import { classificarAcesso, origemDoAcesso, paisDoAcesso } from './classificar.ts';
 import { PAGINA_ENCERRADA, PAGINA_INDISPONIVEL, PAGINA_NAO_ENCONTRADO } from './paginas.ts';
 import { registrarClique, type Buscar, type Clique, type ConfigSupabase, type DestinoLink } from './supabase.ts';
 
-export const VERSAO = '0.3.0';
+export const VERSAO = '0.4.0';
 
 /** Clique na hora (pessoa esperando) e em segundo plano / fila. */
 export const TEMPO_LIMITE_MS = { naHora: 3000, emSegundoPlano: 8000 } as const;
@@ -80,6 +82,8 @@ function avisar(onde: string, motivo: string): void {
 }
 
 export function criarRedirecionador(deps: Dependencias) {
+  const celular = criarCelular(deps.buscar, deps.agora, avisar);
+
   async function sincronizarEmSegundoPlano(env: Env, clique: Clique, copia: DestinoLink): Promise<void> {
     const r = await registrarClique(env, clique, deps.buscar, TEMPO_LIMITE_MS.emSegundoPlano);
     if (r.ok) {
@@ -132,6 +136,8 @@ export function criarRedirecionador(deps: Dependencias) {
       );
       return Response.json({ ok: true, servico: 'redirecionador', versao: VERSAO, configurado }, { headers: SEM_CACHE });
     }
+    const rotaCelular = lerRotaCelular(url.pathname);
+    if (rotaCelular) return celular.responder(req, env, rotaCelular);
     const slug = lerSlug(url.pathname);
     if (!slug) return html(req, PAGINA_NAO_ENCONTRADO, 404);
     return abrirLink(req, env, ctx, slug);

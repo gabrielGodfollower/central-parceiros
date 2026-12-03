@@ -6,6 +6,7 @@ import type { DadosLoja, DadosPorLoja, ModoLink } from '@central/lojas';
 import { invoke, isTauri, type InvokeArgs, type InvokeOptions } from '@tauri-apps/api/core';
 import { arteReal, type Arte } from './arte.ts';
 import { clienteSupabase, type Perfil } from './autenticacao.ts';
+import { celularSupabase, type Celular } from './celular.ts';
 
 export interface OfertaNova {
   loja: LojaId;
@@ -57,6 +58,8 @@ export interface Servicos {
   banco: Banco;
   ponte: Ponte;
   arte: Arte;
+  /** "Abrir no celular": story + link do adesivo numa página temporária (24 h). */
+  celular: Celular;
 }
 
 /** Mensagem em português para os erros do banco que a pessoa pode encontrar. */
@@ -152,4 +155,4 @@ export const ponteTauri: Ponte = {
   mostrarArte: (arquivo) => chamar<void>('mostrar_arte', { arquivo }),
 };
 
-export const servicosReais: Servicos = { banco: bancoSupabase, ponte: ponteTauri, arte: arteReal };
+export const servicosReais: Servicos = { banco: bancoSupabase, ponte: ponteTauri, arte: arteReal, celular: celularSupabase };
