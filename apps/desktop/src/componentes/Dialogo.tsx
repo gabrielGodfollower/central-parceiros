@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 
 /**
  * Diálogo comum do programa (status do Telegram, confirmações, limpar histórico...).
@@ -14,6 +14,7 @@ export function Dialogo(props: {
   acoes?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const idTitulo = useId(); // único: a mesma tela pode ter mais de um diálogo
 
   useEffect(() => {
     const d = ref.current;
@@ -31,7 +32,7 @@ export function Dialogo(props: {
     <dialog
       ref={ref}
       className="dialogo"
-      aria-labelledby="dialogo-titulo"
+      aria-labelledby={idTitulo}
       onCancel={(e) => {
         e.preventDefault();
         props.aoFechar();
@@ -41,7 +42,7 @@ export function Dialogo(props: {
       }}
     >
       <div className="dialogo-cabeca">
-        <h2 id="dialogo-titulo">{props.titulo}</h2>
+        <h2 id={idTitulo}>{props.titulo}</h2>
         <button type="button" className="icone" aria-label="Fechar" onClick={props.aoFechar}>
           <X size={18} aria-hidden />
         </button>

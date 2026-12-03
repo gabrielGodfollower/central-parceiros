@@ -18,8 +18,10 @@ tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 # Cofre do Windows (Gerenciador de Credenciais). Fora do Windows o crate usa um cofre de mentira (só para compilar e testar).
 keyring = { version = "3", features = ["windows-native"] }
-
-[dev-dependencies]
+# API de afiliados da Shopee e abertura de links encurtados (só do lado Rust: a senha da API não vai para a tela).
+ureq = "3"
+sha2 = "0.11"
+hex = "0.4"
 serde_json = "1"
 
 [profile.release]

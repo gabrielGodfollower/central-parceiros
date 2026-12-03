@@ -2,22 +2,23 @@
 
 Programa para Windows que transforma um link de produto em oferta pronta para divulgar: troca pela tag de afiliado, gera texto e arte, envia para o Telegram, prepara o WhatsApp e os Stories, e conta os cliques 24 horas por dia num redirecionador na nuvem.
 
-> Situação: **Etapa 4 (programa)**. Login, menu lateral e as 7 telas com o visual Vitrine Studio; o redirecionador de cliques já está no ar. As funções de verdade entram etapa por etapa (veja `docs/arquitetura.md`). Primeiro acesso: `docs/primeiro-acesso.md`.
+> Situação: **Etapa 5 (afiliados)**. Login, as 7 telas, dados de afiliado por perfil e links curtos por canal; o redirecionador de cliques já está no ar. As funções de verdade entram etapa por etapa (veja `docs/arquitetura.md`). Primeiro acesso: `docs/primeiro-acesso.md`. Lojas: `docs/lojas-e-afiliados.md`.
 
 ## Estrutura
 
 ```
 apps/desktop          Programa Windows (Tauri 2 + React + TypeScript + Vite)
-apps/desktop/src-tauri  Lado Rust do programa (cofre do Windows, leitura de páginas, atualização)
+apps/desktop/src-tauri  Lado Rust do programa (cofre do Windows, API da Shopee, abrir link encurtado)
 apps/redirecionador   Cloudflare Worker dos links curtos (clique + redirecionamento)
 packages/contratos    Tipos compartilhados (lojas, canais)
-packages/nucleo       Regras puras e testadas (ler link, reconhecer loja)
+packages/nucleo       Regras puras e testadas (ler link, reconhecer loja, código do link curto, preço)
+packages/lojas        Um adaptador por loja: limpar link, dados de afiliado, montar o seu link
 supabase/migrations   Banco (tabelas, RLS, views)
 supabase/tests        Testes de isolamento e integridade
 docs/                 Arquitetura, decisões e instalação
 ```
 
-Os pacotes `lojas`, `canais` e `arte` são criados nas etapas em que passam a ter código.
+Os pacotes `canais` e `arte` são criados nas etapas em que passam a ter código.
 
 ## Comandos
 

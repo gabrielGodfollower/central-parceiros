@@ -18,7 +18,7 @@ do $$
 begin
   begin
     insert into public.links (organizacao_id, perfil_id, oferta_id, canal, modo, url_afiliada, slug) values
-      ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-00000000000a', '40000000-0000-0000-0000-0000000000a1', 'whatsapp', 'redirecionado', 'https://x', 'saude');
+      ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-00000000000a', '40000000-0000-0000-0000-0000000000a1', 'whatsapp', 'redirecionado', 'https://s.shopee.com.br/r0', 'saude');
     raise exception 'FALHA R0: aceitou o slug reservado "saude"';
   exception when check_violation then null; end;
 end $$;
