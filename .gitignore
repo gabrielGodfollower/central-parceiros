@@ -1,0 +1,12 @@
+node_modules/
+dist/
+target/
+.wrangler/
+.dev.vars
+.env
+.env.*
+!.env.exemplo
+*.log
+.DS_Store
+coverage/
+apps/desktop/src-tauri/gen/
