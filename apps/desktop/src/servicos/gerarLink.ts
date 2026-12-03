@@ -34,6 +34,7 @@ export async function lerProduto(texto: string, ponte: Ponte): Promise<Leitura> 
 export interface ProdutoDigitado {
   nome: string;
   preco: number | null;
+  precoAnterior: number | null;
   cupom: string | null;
 }
 
@@ -106,6 +107,7 @@ export async function gerarLinkDoCanal(p: PedidoLink, d: Dependencias): Promise<
         nome,
         urlProduto: url.toString(),
         preco: p.produto.preco,
+        precoAnterior: p.produto.precoAnterior,
         cupom: p.produto.cupom?.trim() || null,
       });
       d.aoCriarOferta(ofertaId);

@@ -1,13 +1,18 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { DadosArte } from '@central/arte';
 import type { DadosPorLoja } from '@central/lojas';
+import { LINK_PENDENTE, calcularOferta, textoTelegram, textoWhatsApp } from '@central/nucleo';
 import { App } from './App.tsx';
 import { PAGINAS } from './componentes/navegacao.ts';
 import type { Servicos } from './servicos/afiliados.ts';
 import { explicarErroLogin, type Acesso, type Autenticacao, type Usuario } from './servicos/autenticacao.ts';
 
-// jsdom não implementa showModal/close do <dialog>.
+// jsdom não implementa showModal/close do <dialog> nem URL.createObjectURL.
+let urls = 0;
 beforeAll(() => {
+  URL.createObjectURL = () => `blob:previa-${++urls}`;
+  URL.revokeObjectURL = () => undefined;
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
     this.setAttribute('open', '');
   };
@@ -59,8 +64,18 @@ function servicosFalsos(op: { dados?: DadosPorLoja; disponivel?: boolean; segred
     segredoExiste: vi.fn(async () => op.segredo ?? false),
     gravarSegredo: vi.fn(async () => {}),
     apagarSegredo: vi.fn(async () => {}),
+    salvarArte: vi.fn(async (nome: string) => ({ caminho: `C:\\Users\\p\\Pictures\\Vitrine Studio\\${nome}.png`, arquivo: `${nome}.png` })),
+    mostrarArte: vi.fn(async () => {}),
   };
-  return { banco, ponte } satisfies Servicos;
+  const arte = {
+    svg: vi.fn(async (d: DadosArte) => `<svg data-formato="${d.formato}"/>`),
+    png: vi.fn(async () => new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1])),
+    prepararFoto: vi.fn(async (f: Blob) => {
+      if (!f.type.startsWith('image/')) throw new Error('Esse arquivo não é uma imagem. Use JPG, PNG ou WebP.');
+      return { src: 'data:image/jpeg;base64,AAAA', largura: 800, altura: 600 };
+    }),
+  };
+  return { banco, ponte, arte } satisfies Servicos;
 }
 
 async function abrirLogado(acesso?: Acesso, servicos = servicosFalsos()) {
@@ -339,6 +354,7 @@ describe('Nova oferta: link do canal', () => {
       nome: 'Fone Bluetooth',
       urlProduto: 'https://produto.mercadolivre.com.br/MLB-123456789-fone-_JM',
       preco: 189.9,
+      precoAnterior: null,
       cupom: null,
     });
     expect(servicos.banco.criarLink).toHaveBeenCalledWith(PERFIL, {
@@ -449,6 +465,220 @@ describe('Nova oferta: link do canal', () => {
     fireEvent.click(await painelCanal().findByRole('button', { name: 'Gerar link do Stories' }));
     expect((await screen.findByRole('alert')).textContent).toContain('Sem conexão');
     expect(painelCanal().queryByLabelText('Link do Stories')).toBeNull();
+  });
+});
+
+// ---------- Etapa 6: textos e artes ----------
+
+async function preencherProduto(op: { nome?: string; preco?: string; antes?: string; cupom?: string } = {}) {
+  await lerLink(ML);
+  fireEvent.change(screen.getByLabelText('Nome do produto'), { target: { value: op.nome ?? 'Fone Bluetooth' } });
+  fireEvent.change(screen.getByLabelText('Preço'), { target: { value: op.preco ?? '189,90' } });
+  fireEvent.change(screen.getByLabelText('Preço antes'), { target: { value: op.antes ?? '299' } });
+  fireEvent.change(screen.getByLabelText(/Cupom/), { target: { value: op.cupom ?? 'FONE10' } });
+}
+
+const CALCULO = calcularOferta({ nome: 'Fone Bluetooth', loja: 'mercadolivre', preco: 189.9, precoAnterior: 299, cupom: 'FONE10' });
+const ultimaArte = (servicos: ReturnType<typeof servicosFalsos>) => servicos.arte.svg.mock.lastCall![0];
+const IMAGEM_PNG = () => new File(['png'], 'foto.png', { type: 'image/png' });
+
+describe('Nova oferta: arte e texto', () => {
+  it('a prévia é a arte de verdade, com o mesmo cálculo de preço, cupom e desconto', async () => {
+    const servicos = servicosFalsos({ dados: DADOS_ML });
+    await abrirLogado(undefined, servicos);
+    await preencherProduto();
+    fireEvent.change(screen.getByLabelText('Sua frase (opcional)'), { target: { value: 'Uso todo dia' } });
+    const arte = await screen.findByRole('img', { name: /Fone Bluetooth/ });
+    expect(arte.getAttribute('alt')).toContain('36% OFF');
+    expect(arte.getAttribute('alt')).toContain('Publicidade · link de afiliada');
+    await waitFor(() => expect(ultimaArte(servicos).frase).toBe('Uso todo dia'));
+    expect(ultimaArte(servicos)).toMatchObject({ formato: 'story', modelo: 'estudio', cabecalho: 'Ofertas da @parceira', imagem: null, calculo: CALCULO });
+    expect(painelCanal().getByText('R$ 189,90 com o cupom FONE10 · 36% OFF · Mercado Livre')).toBeTruthy();
+  });
+
+  it('modelo Editorial e as abas de WhatsApp e Telegram usam a arte de feed, sem a frase', async () => {
+    const servicos = servicosFalsos({ dados: DADOS_ML });
+    await abrirLogado(undefined, servicos);
+    await preencherProduto();
+    fireEvent.click(screen.getByRole('button', { name: 'Editorial' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'WhatsApp' }));
+    await waitFor(() => expect(ultimaArte(servicos)).toMatchObject({ formato: 'feed', modelo: 'editorial', frase: null }));
+    expect(screen.getByText('1200 × 1000')).toBeTruthy();
+  });
+
+  it('sem preço conferido a arte não sai e o botão explica', async () => {
+    await abrirLogado(undefined, servicosFalsos({ dados: DADOS_ML }));
+    await lerLink(ML);
+    const salvar = painelCanal().getByRole('button', { name: 'Salvar story em PNG' }) as HTMLButtonElement;
+    expect(salvar.disabled).toBe(true);
+    expect(salvar.title).toBe('Escreva o nome do produto.');
+    fireEvent.change(screen.getByLabelText('Nome do produto'), { target: { value: 'Fone' } });
+    fireEvent.change(screen.getByLabelText('Preço antes'), { target: { value: 'xyz' } });
+    expect(salvar.disabled).toBe(true);
+    expect(painelCanal().getByText(/Confira o preço antes/)).toBeTruthy();
+    expect(screen.getByText('Confira os preços para desenhar a arte.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Preço antes'), { target: { value: '' } });
+    expect(salvar.disabled).toBe(false);
+  });
+
+  it('texto do WhatsApp sai pronto, recebe o link gerado e copia', async () => {
+    const servicos = servicosFalsos({ dados: DADOS_ML });
+    const copiar = vi.fn(async () => {});
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: copiar }, configurable: true });
+    await abrirLogado(undefined, servicos);
+    await preencherProduto();
+    fireEvent.click(screen.getByRole('tab', { name: 'WhatsApp' }));
+    const texto = painelCanal().getByLabelText('Texto do WhatsApp') as HTMLTextAreaElement;
+    expect(texto.value).toBe(textoWhatsApp(CALCULO, null));
+    expect(texto.value).toContain(LINK_PENDENTE);
+    expect((painelCanal().getByRole('button', { name: 'Copiar texto' }) as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.click(painelCanal().getByRole('button', { name: 'Gerar link do WhatsApp' }));
+    const link = ((await painelCanal().findByLabelText('Link do WhatsApp')) as HTMLTextAreaElement).value;
+    expect(link).toMatch(/-wa$/);
+    expect(texto.value).toBe(textoWhatsApp(CALCULO, link));
+
+    fireEvent.click(painelCanal().getByRole('button', { name: 'Copiar texto' }));
+    await waitFor(() => expect(copiar).toHaveBeenCalledWith(texto.value));
+    expect(await painelCanal().findByRole('button', { name: 'Texto copiado' })).toBeTruthy();
+    expect(servicos.banco.criarOferta).toHaveBeenCalledWith(PERFIL, expect.objectContaining({ preco: 189.9, precoAnterior: 299, cupom: 'FONE10' }));
+  });
+
+  it('texto editado continua editado, ganha o link novo e volta ao automático', async () => {
+    await abrirLogado(undefined, servicosFalsos({ dados: DADOS_ML }));
+    await preencherProduto();
+    fireEvent.click(screen.getByRole('tab', { name: 'Telegram' }));
+    const texto = painelCanal().getByLabelText('Texto do Telegram') as HTMLTextAreaElement;
+    expect(texto.value).toBe(textoTelegram(CALCULO, null));
+    expect(texto.value).toContain('(de R$ 299,00, 36% OFF)');
+    fireEvent.change(texto, { target: { value: `Achei barato!\n👉 ${LINK_PENDENTE}` } });
+
+    fireEvent.click(painelCanal().getByRole('button', { name: 'Gerar link do Telegram' }));
+    const link = ((await painelCanal().findByLabelText('Link do Telegram')) as HTMLTextAreaElement).value;
+    expect(texto.value).toBe(`Achei barato!\n👉 ${link}`);
+
+    fireEvent.click(painelCanal().getByRole('button', { name: 'Gerar outro link para Telegram' }));
+    await waitFor(() => expect((painelCanal().getByLabelText('Link do Telegram') as HTMLTextAreaElement).value).not.toBe(link));
+    const outro = (painelCanal().getByLabelText('Link do Telegram') as HTMLTextAreaElement).value;
+    expect(texto.value).toBe(`Achei barato!\n👉 ${outro}`);
+
+    fireEvent.click(painelCanal().getByRole('button', { name: 'Voltar ao texto automático' }));
+    expect(texto.value).toBe(textoTelegram(CALCULO, outro));
+  });
+
+  it('no programa, salva o story na pasta Imagens e mostra na pasta', async () => {
+    const servicos = servicosFalsos({ dados: DADOS_ML, disponivel: true });
+    await abrirLogado(undefined, servicos);
+    await preencherProduto({ nome: 'Fone Bluetooth XT-500' });
+    fireEvent.click(painelCanal().getByRole('button', { name: 'Salvar story em PNG' }));
+    const salvo = await painelCanal().findByText(/Salvo em Imagens › Vitrine Studio/);
+    expect(salvo.closest('[role=status]')?.textContent).toContain('fone-bluetooth-xt-500-story.png');
+    expect(servicos.arte.png).toHaveBeenCalledWith(expect.objectContaining({ formato: 'story' }));
+    expect(servicos.ponte.salvarArte).toHaveBeenCalledWith('fone-bluetooth-xt-500-story', expect.any(Uint8Array));
+    fireEvent.click(painelCanal().getByRole('button', { name: 'Mostrar na pasta' }));
+    expect(servicos.ponte.mostrarArte).toHaveBeenCalledWith('fone-bluetooth-xt-500-story.png');
+  });
+
+  it('fora do programa, salvar baixa o arquivo pelo navegador', async () => {
+    const clique = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    const servicos = servicosFalsos({ dados: DADOS_ML });
+    await abrirLogado(undefined, servicos);
+    await preencherProduto();
+    fireEvent.click(screen.getByRole('tab', { name: 'WhatsApp' }));
+    fireEvent.click(painelCanal().getByRole('button', { name: 'Salvar arte em PNG' }));
+    expect(await painelCanal().findByText('fone-bluetooth-feed.png')).toBeTruthy();
+    expect((clique.mock.contexts[0] as HTMLAnchorElement).download).toBe('fone-bluetooth-feed.png');
+    expect(servicos.ponte.salvarArte).not.toHaveBeenCalled();
+    clique.mockRestore();
+  });
+
+  it('erro ao salvar aparece em português', async () => {
+    const servicos = servicosFalsos({ dados: DADOS_ML, disponivel: true });
+    servicos.ponte.salvarArte.mockRejectedValueOnce(new Error('Não consegui gravar a arte: disco cheio'));
+    await abrirLogado(undefined, servicos);
+    await preencherProduto();
+    fireEvent.click(painelCanal().getByRole('button', { name: 'Salvar story em PNG' }));
+    expect((await painelCanal().findByRole('alert')).textContent).toBe('Não consegui gravar a arte: disco cheio');
+  });
+
+  it('copiar arte manda o PNG para a área de transferência', async () => {
+    const escrever = vi.fn(async (_itens: unknown[]) => {});
+    Object.defineProperty(navigator, 'clipboard', { value: { write: escrever, writeText: vi.fn() }, configurable: true });
+    class ItemFalso {
+      constructor(public dados: Record<string, Promise<Blob>>) {}
+    }
+    vi.stubGlobal('ClipboardItem', ItemFalso);
+    const servicos = servicosFalsos({ dados: DADOS_ML });
+    await abrirLogado(undefined, servicos);
+    await preencherProduto();
+    fireEvent.click(screen.getByRole('tab', { name: 'WhatsApp' }));
+    fireEvent.click(painelCanal().getByRole('button', { name: 'Copiar arte' }));
+    expect((await painelCanal().findByText(/Arte copiada/)).textContent).toContain('cole com Ctrl+V');
+    const item = escrever.mock.calls[0]![0][0] as ItemFalso;
+    const blob = await item.dados['image/png']!;
+    expect(blob.type).toBe('image/png');
+    vi.unstubAllGlobals();
+  });
+
+  it('copiar arte sem suporte da área de transferência sugere salvar', async () => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn() }, configurable: true });
+    await abrirLogado(undefined, servicosFalsos({ dados: DADOS_ML }));
+    await preencherProduto();
+    fireEvent.click(painelCanal().getByRole('button', { name: 'Copiar arte' }));
+    expect((await painelCanal().findByRole('alert')).textContent).toContain('Use “Salvar story em PNG”');
+  });
+});
+
+describe('Nova oferta: foto do produto', () => {
+  it('escolher arquivo põe a foto na arte e na miniatura; remover tira', async () => {
+    const servicos = servicosFalsos({ dados: DADOS_ML });
+    await abrirLogado(undefined, servicos);
+    await preencherProduto();
+    fireEvent.change(screen.getByLabelText('Foto do produto'), { target: { files: [IMAGEM_PNG()] } });
+    expect(await painelCanal().findByRole('button', { name: 'Trocar foto' })).toBeTruthy();
+    expect(servicos.arte.prepararFoto).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(ultimaArte(servicos).imagem).toEqual({ src: 'data:image/jpeg;base64,AAAA', largura: 800, altura: 600 }));
+    expect(document.querySelector('.miniatura img')?.getAttribute('src')).toBe('data:image/jpeg;base64,AAAA');
+    fireEvent.click(painelCanal().getByRole('button', { name: 'Remover foto' }));
+    await waitFor(() => expect(ultimaArte(servicos).imagem).toBeNull());
+    expect(painelCanal().getByRole('button', { name: 'Escolher foto' })).toBeTruthy();
+  });
+
+  it('Ctrl+V com imagem copiada vira a foto; texto colado num campo continua sendo texto', async () => {
+    const servicos = servicosFalsos({ dados: DADOS_ML });
+    await abrirLogado(undefined, servicos);
+    await preencherProduto();
+    fireEvent.paste(screen.getByLabelText('Nome do produto'), { clipboardData: { files: [IMAGEM_PNG()], types: ['Files', 'text/plain'] } });
+    expect(servicos.arte.prepararFoto).not.toHaveBeenCalled();
+    fireEvent.paste(document, { clipboardData: { files: [IMAGEM_PNG()], types: ['Files'] } });
+    expect(await painelCanal().findByRole('button', { name: 'Trocar foto' })).toBeTruthy();
+    expect(servicos.arte.prepararFoto).toHaveBeenCalledTimes(1);
+  });
+
+  it('arrastar a imagem para a tela também vale', async () => {
+    const servicos = servicosFalsos({ dados: DADOS_ML });
+    await abrirLogado(undefined, servicos);
+    await preencherProduto();
+    fireEvent.drop(screen.getByRole('heading', { level: 1, name: 'Nova oferta' }), { dataTransfer: { files: [IMAGEM_PNG()], types: ['Files'] } });
+    expect(await painelCanal().findByRole('button', { name: 'Trocar foto' })).toBeTruthy();
+  });
+
+  it('arquivo que não é imagem mostra o motivo', async () => {
+    await abrirLogado(undefined, servicosFalsos({ dados: DADOS_ML }));
+    await preencherProduto();
+    fireEvent.change(screen.getByLabelText('Foto do produto'), { target: { files: [new File(['x'], 'nota.txt', { type: 'text/plain' })] } });
+    expect((await painelCanal().findByRole('alert')).textContent).toBe('Esse arquivo não é uma imagem. Use JPG, PNG ou WebP.');
+  });
+
+  it('colar outro link de produto limpa foto e textos', async () => {
+    const servicos = servicosFalsos({ dados: DADOS_ML });
+    await abrirLogado(undefined, servicos);
+    await preencherProduto();
+    fireEvent.change(screen.getByLabelText('Foto do produto'), { target: { files: [IMAGEM_PNG()] } });
+    await painelCanal().findByRole('button', { name: 'Trocar foto' });
+    fireEvent.change(screen.getByLabelText('Link do produto'), { target: { value: 'https://produto.mercadolivre.com.br/MLB-987654321-outro' } });
+    expect(painelCanal().queryByRole('button', { name: 'Trocar foto' })).toBeNull();
+    expect(document.querySelector('.miniatura img')).toBeNull();
   });
 });
 

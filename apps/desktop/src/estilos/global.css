@@ -323,3 +323,20 @@ small.resultado { display: block; }
 .bloco-link .linha { flex-wrap: wrap; gap: 4px 12px; }
 .bloco-link button.link { justify-self: start; }
 textarea.link-gerado { min-height: 0; resize: none; font-size: 13px; line-height: 1.4; word-break: break-all; }
+
+/* ---------- Etapa 6: foto, preço antes, texto do canal e arte ---------- */
+.campos-produto { grid-template-columns: minmax(0, 2fr) minmax(0, 0.8fr) minmax(0, 0.8fr) minmax(0, 1fr); }
+@media (max-width: 960px) { .campos-produto { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.miniatura { overflow: hidden; display: grid; place-items: center; }
+.miniatura img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.foto-produto { display: grid; gap: 6px; }
+.linha-foto { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
+.arrastando .painel { outline: 2px dashed var(--destaque); outline-offset: -8px; }
+textarea.texto-canal { min-height: 240px; font-size: 13px; line-height: 1.45; }
+.linha-texto { flex-wrap: wrap; gap: 2px 12px; }
+.linha-texto small { color: var(--texto-apoio); }
+.resultado.salvo { flex-wrap: wrap; gap: 4px 12px; overflow-wrap: anywhere; }
+.resultado.salvo button.link { padding: 0; }
+.moldura.com-arte { padding: 0; border: 0; background: transparent; overflow: hidden; border-radius: 8px; }
+.moldura.com-arte img { display: block; width: 100%; height: 100%; animation: entrar 0.18s var(--curva); }
+.previa > small { text-align: center; }

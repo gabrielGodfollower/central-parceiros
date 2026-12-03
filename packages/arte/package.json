@@ -1,0 +1,23 @@
+{
+  "name": "@central/arte",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./fontes/*": "./fontes/*",
+    "./wasm/*": "./wasm/*"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@central/contratos": "workspace:*",
+    "@central/nucleo": "workspace:*",
+    "@resvg/resvg-wasm": "2.6.2",
+    "satori": "0.18.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7"
+  }
+}

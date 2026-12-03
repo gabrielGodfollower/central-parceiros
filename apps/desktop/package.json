@@ -10,9 +10,11 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@central/arte": "workspace:*",
     "@central/contratos": "workspace:*",
     "@central/lojas": "workspace:*",
     "@central/nucleo": "workspace:*",
+    "@resvg/resvg-wasm": "2.6.2",
     "@supabase/supabase-js": "^2.120.0",
     "@tauri-apps/api": "^2.13.0",
     "lucide-react": "^1.86.0",

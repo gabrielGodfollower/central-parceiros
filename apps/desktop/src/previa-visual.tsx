@@ -1,9 +1,12 @@
 // Só para conferência visual: `pnpm dev` e abrir http://localhost:1420/previa.html (ou ?entrar para a tela de login): abre o programa logado com uma conta de mentira.
 // ?configurado = lojas já preenchidas (Amazon e Mercado Livre); sem ele, tudo pendente.
+// A arte é a de verdade (mesmo desenho do programa); salvar baixa o PNG pelo navegador.
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
 import type { Servicos } from './servicos/afiliados.ts';
+import { naoAbrirArquivoArrastado } from './servicos/arrastar.ts';
+import { arteReal } from './servicos/arte.ts';
 import type { Autenticacao } from './servicos/autenticacao.ts';
 import { aplicarTemaSalvo } from './servicos/tema.ts';
 import './estilos/global.css';
@@ -31,7 +34,11 @@ const servicos: Servicos = {
     segredoExiste: async () => false,
     gravarSegredo: async () => {},
     apagarSegredo: async () => {},
+    salvarArte: async () => { throw new Error('fora do programa'); },
+    mostrarArte: async () => {},
   },
+  arte: arteReal,
 };
 aplicarTemaSalvo();
+naoAbrirArquivoArrastado();
 createRoot(document.getElementById('raiz')!).render(<StrictMode><App auth={auth} servicos={servicos} /></StrictMode>);
