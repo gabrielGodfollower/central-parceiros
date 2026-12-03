@@ -1,0 +1,76 @@
+name: Publicar redirecionador
+
+# Publica o Worker na Cloudflare. Só roda quando alguém clica em "Run workflow" (Actions).
+# Precisa de 3 secrets no repositório: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID e CHAVE_REDIRECIONADOR.
+# Passo a passo: docs/publicar-redirecionador.md
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: publicar-redirecionador
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    name: Testar e publicar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Testes do Worker
+        run: pnpm vitest run --project redirecionador
+
+      - name: Conferir os secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CHAVE_REDIRECIONADOR: ${{ secrets.CHAVE_REDIRECIONADOR }}
+        run: |
+          falta=0
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::Falta o secret CLOUDFLARE_API_TOKEN"; falta=1; }
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "::error::Falta o secret CLOUDFLARE_ACCOUNT_ID"; falta=1; }
+          [ "${#CHAVE_REDIRECIONADOR}" -ge 32 ] || { echo "::error::CHAVE_REDIRECIONADOR vazia ou com menos de 32 caracteres"; falta=1; }
+          exit $falta
+
+      - name: Publicar na Cloudflare
+        id: publicar
+        working-directory: apps/redirecionador
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CHAVE_REDIRECIONADOR: ${{ secrets.CHAVE_REDIRECIONADOR }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          # Segredo vai junto com a versão publicada; o arquivo temporário é apagado em seguida.
+          segredos="$RUNNER_TEMP/segredos.json"
+          trap 'rm -f "$segredos"' EXIT
+          node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({ CHAVE_REDIRECIONADOR: process.env.CHAVE_REDIRECIONADOR }), { mode: 0o600 })' "$segredos"
+          pnpm exec wrangler deploy --secrets-file "$segredos" | tee "$RUNNER_TEMP/publicar.log"
+          endereco="$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' "$RUNNER_TEMP/publicar.log" | head -1)"
+          echo "endereco=$endereco" >> "$GITHUB_OUTPUT"
+
+      - name: Conferir no ar
+        env:
+          ENDERECO: ${{ steps.publicar.outputs.endereco }}
+        run: |
+          [ -n "$ENDERECO" ] || { echo "::warning::Não achei o endereço workers.dev na saída. Confira manualmente /saude."; exit 0; }
+          sleep 5
+          saude="$(curl -s "$ENDERECO/saude")"
+          echo "saude: $saude"
+          echo "$saude" | grep -q '"configurado":true' || { echo "::error::Worker no ar, mas sem configuração completa"; exit 1; }
+          # Código que não existe: 404 prova que o Worker conversou com o Supabase usando o segredo certo
+          # (segredo errado dá 503).
+          codigo="$(curl -s -o /dev/null -w '%{http_code}' "$ENDERECO/teste-de-publicacao")"
+          echo "link inexistente: HTTP $codigo"
+          if [ "$codigo" = "503" ]; then
+            echo "::error::O Supabase recusou o segredo. Rode de novo o SQL do passo 2 e atualize o secret CHAVE_REDIRECIONADOR."
+            exit 1
+          fi
+          [ "$codigo" = "404" ] || { echo "::error::Resposta inesperada: HTTP $codigo"; exit 1; }
+          echo "### Redirecionador no ar: $ENDERECO" >> "$GITHUB_STEP_SUMMARY"

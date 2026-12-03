@@ -2,7 +2,7 @@
   "name": "central-parceiros",
   "private": true,
   "version": "0.1.0",
-  "description": "Programa Windows de divulga\u00e7\u00e3o de ofertas de afiliados, com rastreamento de cliques 24h.",
+  "description": "Programa Windows de divulgação de ofertas de afiliados, com rastreamento de cliques 24h.",
   "packageManager": "pnpm@10.28.0",
   "engines": {
     "node": ">=22"
@@ -15,7 +15,8 @@
     "test:rust": "cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml",
     "typecheck": "pnpm -r --parallel typecheck",
     "verificar": "pnpm typecheck && pnpm test",
-    "test:banco": "scripts/testar-banco.sh"
+    "test:banco": "scripts/testar-banco.sh",
+    "test:redirecionador": "scripts/testar-redirecionador.sh"
   },
   "devDependencies": {
     "typescript": "~6.0.3",

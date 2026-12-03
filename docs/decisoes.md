@@ -12,7 +12,7 @@ Registro curto do que foi decidido e por quê. Mudança de stack só com nova en
 | 02/12/2026 | Multi-organização desde o início (`organizacoes`, `membros`) | Barato agora, caro depois; prepara outras influencers. Sem cobrança no MVP. |
 | 02/12/2026 | Regras das lojas num **arquivo versionado com testes e fonte**, não em tabela | Uma única fonte da verdade. |
 | 02/12/2026 | Sem `eventos_clique`, `estatisticas_diarias` e `tarefas_publicacao` no MVP | Views resolvem no volume inicial; entram quando o volume pedir. |
-| 02/12/2026 | Fila (Cloudflare Queues) decidida na etapa 3 | Depende de caber no plano grátis. |
+| 02/12/2026 | Fila (Cloudflare Queues) decidida na etapa 3 | Depende de caber no plano grátis. Ver 03/12: KV + agendamento. |
 | 02/12/2026 | **pnpm** workspaces, TypeScript 6, Vitest 5 | Monorepo sem duplicar dependências; um `pnpm test` roda tudo. |
 | 03/12/2026 | Nova oferta abre no canal principal do perfil (Stories para a parceira), com abas por canal | O story é onde ela vende; cada aba já leva o link certo do canal. |
 | 03/12/2026 | "Abrir no celular" por QR code (página temporária no redirecionador) | O story é postado do celular; evita improviso para passar arte e link do PC. Não é site para operar. |
@@ -29,3 +29,9 @@ Registro curto do que foi decidido e por quê. Mudança de stack só com nova en
 | 03/12/2026 | Só admin concede acesso a perfis (`membro_perfil`) | A parceira não consegue se dar acesso a outro perfil. |
 | 03/12/2026 | Imagens do QR no Supabase Storage (não R2) | R2 pede cartão mesmo no plano grátis. Entra na etapa 6. |
 | 03/12/2026 | "Copiar link para a parceira" ao lado do QR; envio da peça pelo bot do Telegram como opcional; PWA só quando ela montar ofertas pelo celular | Revisão da escolha de plataforma (Tauri + nuvem + página temporária mantida). |
+| 03/12/2026 | Worker fala com o banco por **uma função** (`registrar_clique`) com chave pública + segredo próprio (só o hash no banco) | Sem chave administrativa na Cloudflare. A função registra o clique e devolve o destino numa ida só; sem o segredo, recusa. Aviso do Security Advisor sobre função `security definer` para `anon` é esperado. |
+| 03/12/2026 | Sem Cloudflare Queues: fila de cliques no próprio KV (`P:<evento>`) + agendamento a cada 10 min | Uma peça a menos. O clique só vai para a fila quando o Supabase falha; cabe no limite grátis (1 mil gravações/dia). Se o volume crescer, Workers Paid (US$ 5/mês) ou Queues. |
+| 03/12/2026 | Cópia do link no KV só é regravada quando o destino muda | KV grátis aceita 1 mil gravações/dia, e cada clique já confere o destino atual no banco. |
+| 03/12/2026 | Clique em link desativado não é gravado (página "Essa oferta acabou") | O número no dashboard é de quem chegou na loja. |
+| 03/12/2026 | Publicação do Worker pelo GitHub Actions (botão "Run workflow") | Sem terminal nem instalação no PC; os 3 secrets ficam no GitHub e na Cloudflare, nunca no código. |
+| 03/12/2026 | Teste ponta a ponta no CI: Worker no runtime da Cloudflare (`wrangler dev`) + função SQL num Postgres | Pegou um erro que os testes de unidade não pegavam (o runtime recusa exports que não sejam handlers). |
