@@ -1,0 +1,6 @@
+# Redirecionador dos links curtos. Publicado na etapa 3.
+# Segredos (chave do Supabase do Worker) entram com `wrangler secret put`, nunca aqui.
+name = "central-parceiros-links"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+workers_dev = true

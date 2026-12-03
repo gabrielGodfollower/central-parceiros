@@ -1,0 +1,23 @@
+{
+  "name": "central-parceiros",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Programa Windows de divulga\u00e7\u00e3o de ofertas de afiliados, com rastreamento de cliques 24h.",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @central/desktop tauri dev",
+    "build:windows": "pnpm --filter @central/desktop tauri build",
+    "test": "vitest run",
+    "test:rust": "cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml",
+    "typecheck": "pnpm -r --parallel typecheck",
+    "verificar": "pnpm typecheck && pnpm test"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
