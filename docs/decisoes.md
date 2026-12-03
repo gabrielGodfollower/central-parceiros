@@ -14,3 +14,11 @@ Registro curto do que foi decidido e por quê. Mudança de stack só com nova en
 | 02/12/2026 | Sem `eventos_clique`, `estatisticas_diarias` e `tarefas_publicacao` no MVP | Views resolvem no volume inicial; entram quando o volume pedir. |
 | 02/12/2026 | Fila (Cloudflare Queues) decidida na etapa 3 | Depende de caber no plano grátis. |
 | 02/12/2026 | **pnpm** workspaces, TypeScript 6, Vitest 5 | Monorepo sem duplicar dependências; um `pnpm test` roda tudo. |
+| 03/12/2026 | Nova oferta abre no canal principal do perfil (Stories para a parceira), com abas por canal | O story é onde ela vende; cada aba já leva o link certo do canal. |
+| 03/12/2026 | "Abrir no celular" por QR code (página temporária no redirecionador) | O story é postado do celular; evita improviso para passar arte e link do PC. Não é site para operar. |
+| 03/12/2026 | Links com modo `direto` ou `redirecionado` | Amazon exige que o público saiba que vai para a Amazon; nela o link é direto e o clique é medido no relatório da loja. |
+| 03/12/2026 | `membro_perfil`, `destinos` separado de `canais`, `publicacoes` com o que foi divulgado | Quem vê cada perfil, cada grupo como destino próprio, histórico fiel. |
+| 03/12/2026 | Situações honestas: "Texto copiado" ≠ "Envio confirmado"; "Envio incerto" no Telegram | O painel não mostra sucesso que não aconteceu e evita post duplicado. |
+| 03/12/2026 | Cliques com ID único e filtro de prévia automática | Telegram e WhatsApp abrem o link sozinhos para montar a prévia; isso não pode inflar o dashboard. |
+| 03/12/2026 | Worker com cópia dos links ativos (KV) | Link já divulgado não pode parar se o Supabase falhar. Limites grátis: Workers 100 mil req/dia, KV 100 mil leituras/dia, Queues 10 mil operações/dia, Supabase 500 MB e pausa por inatividade. |
+| 03/12/2026 | Preço, selo e texto saem do mesmo cálculo; "Publicidade · link de afiliada" na arte | Evita selo errado (ex.: 36%, não 37%) e segue a orientação da Senacon de identificação clara. |

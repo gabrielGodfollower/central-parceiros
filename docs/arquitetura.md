@@ -54,31 +54,41 @@ O código de limpeza e troca de link vem do PIT PROMOS (`lib/meuAfiliado.ts`, `l
 
 ## 4. Canais de envio
 
-Só **Telegram e WhatsApp** (Discord fora, decisão de 2026-12-02). Dá pra adicionar outro canal depois com um arquivo em `packages/canais`.
+Só **Telegram, WhatsApp e Stories** (Discord fora, decisão de 02/12/2026). Outro canal depois = um arquivo em `packages/canais`.
+
+A tela Nova oferta abre no canal que o perfil mais usa (para a parceira: **Stories**), com abas Stories / WhatsApp / Telegram. Cada aba já traz o link do próprio canal e a ação dela.
 
 | Canal | Como | Observação |
 |---|---|---|
-| **Telegram** | Bot API oficial (bot admin no canal/grupo) | Foto + legenda + botão "Ver oferta". Vários canais. |
-| **WhatsApp** | **Copiar texto + salvar/copiar arte** e abrir o WhatsApp Desktop | A API oficial de grupos só cria grupos novos de **até 8 pessoas**, exige Conta Comercial Oficial e não posta em grupos grandes já existentes nem em Canais. Automação não oficial dá ban. O módulo fica preparado para ligar a API oficial se a Meta liberar mais. |
-| **Instagram stories** | Arte 1080×1920 pronta + link curto copiado | A influencer posta e coloca o adesivo de link. |
+| **Stories** | Arte 1080×1920 + link do adesivo. **Abrir no celular**: QR code que abre uma página temporária (24 h, servida pelo redirecionador) só com "Salvar imagem" e "Copiar link do adesivo" | O PNG sai sem o guia do adesivo; o adesivo clicável é colocado no Instagram. |
+| **WhatsApp** | **Copiar texto + salvar arte** | A API oficial de grupos só cria grupos novos de **até 8 pessoas** e exige Conta Comercial Oficial. Automação não oficial dá ban. |
+| **Telegram** | Bot API oficial (bot admin no canal) | Foto + legenda + botão "Ver oferta". Guarda o ID da mensagem. |
 
-Cada envio gera um link curto **por canal** (ex.: `/abc12-tg`, `/abc12-zap`, `/abc12-st`), então o dashboard sabe de onde veio cada clique.
+Situação de cada publicação (sem prometer o que não aconteceu):
+- Telegram: **Publicado** só com a confirmação do bot (guarda o ID da mensagem). Se a conexão cair depois do envio: **Envio incerto**, e o programa pede para conferir antes de tentar de novo.
+- WhatsApp: **Texto copiado** → **Envio confirmado** quando a pessoa marca "Já mandei".
+- Stories: **Arte salva** (no PC ou no celular).
+
+Arte e texto: preço com o cupom na mesma frase ("R$ 189,90 com o cupom X"); preço, texto e selo de desconto saem do mesmo cálculo; "Publicidade · link de afiliada" sempre na imagem e no texto; frase opcional da parceira no story.
 
 ## 5. Banco de dados (Supabase)
 
 - `organizacoes` — cada operação (a parceria atual, futuras influencers)
 - `membros` — usuário ↔ organização, com papel (admin, editor)
-- `perfis` — quem divulga dentro da organização
+- `membro_perfil` — quais perfis cada membro pode ver/operar (vocês operam vários; cada parceira só os dela)
+- `perfis` — quem divulga dentro da organização (com fuso horário, para o "hoje" do dashboard)
 - `tags_afiliado` — tags/IDs de cada loja por perfil
-- `lojas` — Amazon, Shopee, ML, Magalu... (regras e padrões de URL)
-- `canais` — destino (tipo telegram/whatsapp/stories, nome, id do chat/webhook; **sem token**)
-- `ofertas` — produto, preço, preço antigo, cupom, imagem, loja, perfil, texto final
-- `links` — código curto, destino final, oferta, canal
-- `publicacoes` — o que foi enviado, quando, para qual canal, status/erro
-- `cliques` — link, data/hora, canal, origem (referer), país/estado, aparelho (sem guardar IP inteiro)
-- Views para o dashboard: cliques por dia, por oferta, por canal, top produtos
+- `lojas` — Amazon, Shopee, ML, Magalu
+- `canais` — tipo (telegram/whatsapp/stories) por perfil; `destinos` — cada canal/grupo concreto ("WhatsApp · Grupo 1"), **sem token**
+- `ofertas` — produto, preço, preço antigo, cupom, imagem, loja, perfil
+- `links` — oferta, perfil, canal de atribuição, URL afiliada emitida, modo **`direto`** (ex.: Amazon) ou **`redirecionado`**, identificador da loja (sub_id/tag) e `slug` opcional (único quando existe). A atribuição usada fica congelada: trocar a tag depois não reescreve o histórico.
+- `publicacoes` — destino, link usado, texto final, preço e cupom divulgados, horário, situação (publicado, envio incerto, texto copiado, envio confirmado, arte salva, falhou) e ID da mensagem no Telegram
+- `cliques` — link, horário, ID único do evento (evita contar duas vezes), classificação (**acesso válido** ou **prévia automática** de Telegram/WhatsApp/robô), origem, país, tipo de aparelho; sem IP inteiro; retenção definida
+- Views (com `security_invoker = true`, respeitando a RLS): cliques por dia (no fuso do perfil), por oferta, por canal, top produtos. Links diretos aparecem como "sem medição própria".
 
-Segurança: login por e-mail no programa, RLS por perfil (cada influencer só vê o que é dela; vocês veem tudo). O Worker usa uma chave própria que só consegue ler `links` e inserir em `cliques`.
+Segurança: login por e-mail no programa; RLS por organização **e** por perfil (`membro_perfil`), aplicada também às views. Teste de aceite: entrar como parceira A e conferir que nem a lista nem os totais incluem B. O Worker usa uma chave própria que só consegue ler links ativos e inserir cliques.
+
+Resiliência do redirecionador: o Worker mantém uma cópia dos destinos ativos (Workers KV). Se o Supabase cair durante um story grande, o link continua levando à loja e o clique fica guardado para gravar depois.
 
 ## 6. Estrutura das pastas
 
