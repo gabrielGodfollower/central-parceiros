@@ -8,6 +8,7 @@ import type { Servicos } from './servicos/afiliados.ts';
 import { naoAbrirArquivoArrastado } from './servicos/arrastar.ts';
 import { arteReal } from './servicos/arte.ts';
 import { sortearCodigo } from './servicos/celular.ts';
+import { bancoDemo } from './servicos/demonstracao.ts';
 import { ENDERECO_LINKS } from './servicos/config.ts';
 import type { Autenticacao } from './servicos/autenticacao.ts';
 import { aplicarTemaSalvo } from './servicos/tema.ts';
@@ -22,12 +23,12 @@ const auth: Autenticacao = {
   carregarAcesso: async () => ({ perfis: [{ id: 'p', nome: 'Parceira', apelido: '@parceira', organizacaoId: 'o' }] }),
 };
 const servicos: Servicos = {
+  // Números e canais de exemplo (os mesmos da demonstração), com as lojas pendentes ou preenchidas.
   banco: {
+    ...bancoDemo(),
     carregarAfiliados: async () =>
       configurado ? { amazon: { tag: 'suatag-20' }, mercadolivre: { etiqueta: 'suaetiqueta', ferramenta: '12345678' } } : {},
     salvarAfiliados: async () => {},
-    criarOferta: async () => 'oferta',
-    criarLink: async () => 'ok',
   },
   ponte: {
     disponivel: false,

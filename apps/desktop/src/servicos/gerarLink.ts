@@ -39,6 +39,9 @@ export interface ProdutoDigitado {
 }
 
 export interface LinkGerado {
+  /** Id do link no banco (a publicação aponta para ele). */
+  id: string;
+  ofertaId: string;
   canal: CanalTipo;
   modo: ModoLink;
   urlAfiliada: string;
@@ -114,9 +117,9 @@ export async function gerarLinkDoCanal(p: PedidoLink, d: Dependencias): Promise<
     }
 
     const r = await d.banco.criarLink(p.perfil, { ofertaId, canal: p.canal, modo, urlAfiliada, idLoja, slug });
-    if (r === 'ok') {
+    if (r !== 'slug-repetido') {
       const publico = slug ? linkCurto(d.endereco ?? ENDERECO_LINKS, slug) : urlAfiliada;
-      return { canal: p.canal, modo, urlAfiliada, slug, publico, ...(aviso ? { aviso } : {}) };
+      return { id: r.id, ofertaId, canal: p.canal, modo, urlAfiliada, slug, publico, ...(aviso ? { aviso } : {}) };
     }
   }
   throw new Error('Não consegui um código livre para o link. Tente de novo.');

@@ -345,3 +345,90 @@ textarea.texto-canal { min-height: 240px; font-size: 13px; line-height: 1.45; }
 .celular { display: grid; gap: 10px; justify-items: center; text-align: center; }
 .qr-code { display: block; width: 224px; height: 224px; max-width: 100%; border-radius: 10px; border: 1px solid var(--borda); }
 textarea.endereco-celular { width: 100%; text-align: center; }
+
+/* ---------- Etapa 7: números, canais, publicações e demonstração ---------- */
+.so-leitor {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.faixa-demo {
+  flex: none; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px;
+  padding: 8px clamp(20px, 3.2vw, 56px); background: var(--selecao); color: var(--selecao-texto); font-size: 13px;
+  border-bottom: 1px solid var(--borda);
+}
+.faixa-demo strong { font-weight: 650; }
+.faixa-demo button.link { color: var(--selecao-texto); text-decoration: underline; padding: 2px 0; }
+.tela-entrar { align-content: center; gap: 16px; }
+.cartao-demo { background: var(--superficie-2); }
+.cartao-demo p { color: var(--texto-apoio); font-size: 14px; }
+
+.subtitulo { font-size: 15px; font-weight: 620; letter-spacing: -0.2px; }
+.analise { align-items: start; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+.analise > .painel { min-width: 0; }
+.total-periodo { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Gráfico de barras por dia: uma série, barras finas, valor no passar do mouse. */
+.grafico { margin: 0; display: grid; gap: 6px; }
+.grafico { min-width: 0; }
+.grafico svg { display: block; max-width: 100%; overflow: visible; }
+.grafico-dica { min-height: 22px; font-size: 13px; color: var(--texto); font-variant-numeric: tabular-nums; }
+.grafico-dica strong { font-weight: 650; }
+.grafico-grade line { stroke: var(--borda); stroke-width: 1; }
+.grafico-grade text, .grafico-eixo { fill: var(--texto-apoio); font-size: 11px; font-variant-numeric: tabular-nums; }
+.grafico-alvo { fill: transparent; }
+.grafico-barra { fill: var(--destaque); transition: fill 0.15s; pointer-events: none; }
+.grafico-barra.ativa { fill: var(--destaque-forte); }
+
+/* Barras horizontais com nome e número escritos. */
+.barras-h { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.barras-h li { display: grid; gap: 5px; min-width: 0; }
+.barras-h-linha { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 14px; }
+.barras-h-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barras-h-valor { flex: none; font-weight: 620; font-variant-numeric: tabular-nums; }
+.barras-h-valor small { font-weight: 400; }
+.barras-h-trilho { height: 8px; background: var(--superficie-2); border-radius: 4px; overflow: hidden; }
+.barras-h-barra { height: 100%; min-width: 2px; background: var(--destaque); border-radius: 0 4px 4px 0; transform-origin: left; animation: crescer 0.45s var(--curva); }
+
+.ranking { list-style: none; margin: 0; padding: 0; counter-reset: posicao; display: grid; }
+.ranking li {
+  counter-increment: posicao; display: flex; align-items: baseline; gap: 10px; padding: 9px 0;
+  border-bottom: 1px solid var(--borda); font-size: 14px; min-width: 0;
+}
+.ranking li:last-child { border-bottom: 0; }
+.ranking li::before { content: counter(posicao); color: var(--texto-apoio); font-size: 12px; width: 14px; flex: none; font-variant-numeric: tabular-nums; }
+.ranking li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ranking li strong { font-weight: 620; font-variant-numeric: tabular-nums; }
+
+.selo-situacao {
+  justify-self: start; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600;
+  padding: 3px 9px; border-radius: 20px; background: var(--superficie-2); color: var(--texto-apoio); white-space: nowrap;
+}
+.selo-situacao::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.selo-situacao.ok { color: var(--ok); }
+.selo-situacao.aviso { color: var(--aviso); }
+.selo-situacao.erro { color: var(--erro); }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { font-size: 12px; padding: 2px 8px; border-radius: 20px; border: 1px solid var(--borda); color: var(--texto-apoio); white-space: nowrap; }
+
+/* Tabelas em lista (Ofertas e Publicações). */
+.oferta-linha, .publicacao-linha { display: grid; align-items: center; gap: 6px 16px; }
+.oferta-linha { grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.3fr) minmax(90px, 0.8fr) minmax(90px, 0.8fr); }
+.publicacao-linha { grid-template-columns: 92px minmax(0, 2.6fr) minmax(120px, 1fr) minmax(90px, 0.7fr); }
+.oferta-linha > div, .publicacao-linha > div { min-width: 0; }
+.oferta-linha h3, .publicacao-linha h3 { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oferta-linha small s { color: var(--texto-apoio); }
+.tabela-cabeca { padding: 4px 0 8px; border-bottom: 1px solid var(--borda); font-size: 12px; color: var(--texto-apoio); font-weight: 600; }
+.numero-celula { font-variant-numeric: tabular-nums; font-weight: 620; }
+.tabela-cabeca > :nth-child(3), .oferta-linha > .numero-celula { text-align: right; }
+.publicacao-linha.tabela-cabeca > :nth-child(3) { text-align: left; }
+.publicacao-linha.tabela-cabeca > :nth-child(4), .publicacao-linha > .numero-celula { text-align: right; }
+@media (max-width: 1120px) {
+  .oferta-linha { grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(80px, 0.7fr) minmax(80px, 0.7fr); }
+  .publicacao-linha { grid-template-columns: 84px minmax(0, 2fr) minmax(110px, 1fr) minmax(70px, 0.6fr); }
+}
+
+/* Nova oferta: marcar onde a oferta saiu. */
+.linha-confirmar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.lista-marcar { border: 1px solid var(--borda); border-radius: 8px; margin: 0; padding: 4px 12px; display: grid; }
+.lista-marcar .marcar { padding: 9px 0; border-bottom: 1px solid var(--borda); color: var(--texto); font-size: 14px; cursor: pointer; }
+.lista-marcar .marcar:last-of-type { border-bottom: 0; }

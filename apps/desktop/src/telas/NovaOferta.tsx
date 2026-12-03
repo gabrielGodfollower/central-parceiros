@@ -11,6 +11,7 @@ import { QrCode } from '../componentes/QrCode.tsx';
 import type { Servicos } from '../servicos/afiliados.ts';
 import type { Perfil } from '../servicos/autenticacao.ts';
 import type { StoryNoCelular } from '../servicos/celular.ts';
+import type { DestinoLinha } from '../servicos/painel.ts';
 import { gerarLinkDoCanal, lerProduto, type Leitura, type LinkGerado } from '../servicos/gerarLink.ts';
 
 // Ordem das abas: Stories primeiro (canal principal da parceira).
@@ -20,7 +21,7 @@ const NOME_ABA: Record<CanalTipo, string> = { ...NOME_CANAL, stories: 'Stories' 
 const ACAO: Record<CanalTipo, { principal: string; confirmar: string; tamanho: string; formato: 'story' | 'feed' }> = {
   stories: { principal: 'Salvar story em PNG', confirmar: 'Já publiquei no Instagram', tamanho: '1080 × 1920', formato: 'story' },
   whatsapp: { principal: 'Salvar arte em PNG', confirmar: 'Marcar grupos onde enviei', tamanho: '1200 × 1000', formato: 'feed' },
-  telegram: { principal: 'Salvar arte em PNG', confirmar: 'Publicar no Telegram', tamanho: '1200 × 1000', formato: 'feed' },
+  telegram: { principal: 'Salvar arte em PNG', confirmar: 'Marcar onde publiquei', tamanho: '1200 × 1000', formato: 'feed' },
 };
 
 type CanalTexto = 'whatsapp' | 'telegram';
@@ -28,6 +29,10 @@ const TEXTO_DO_CANAL: Record<CanalTexto, typeof textoWhatsApp> = { whatsapp: tex
 
 type Aviso = { tipo: 'ok' | 'erro'; texto: string };
 type Salvo = { aba: CanalTipo; arquivo: string; caminho: string | null };
+/** Publicação registrada com o link atual do canal (outro link gerado = outra publicação a marcar). */
+type Registro = { linkId: string; nomes: string[] };
+/** Nome do destino criado sozinho na primeira vez que a pessoa marca "Já publiquei no Instagram". */
+const DESTINO_STORIES = 'Stories do Instagram';
 /** Story já mandado para o celular: com a mesma arte e o mesmo link, o QR code reabre sem mandar de novo. */
 type NoCelular = { dados: DadosArte; link: string; story: StoryNoCelular };
 /** Reaproveita o envio anterior só se ainda faltar pelo menos 1 hora para a página expirar. */
@@ -87,6 +92,16 @@ export function NovaOferta(props: {
   const [noCelular, setNoCelular] = useState<NoCelular | null>(null);
   const [qrAberto, setQrAberto] = useState(false);
   const [copiaParceira, setCopiaParceira] = useState<'ok' | 'erro' | null>(null);
+
+  const [registros, setRegistros] = useState<Partial<Record<CanalTipo, Registro>>>({});
+  const [registrando, setRegistrando] = useState(false);
+  const [erroRegistro, setErroRegistro] = useState<string | null>(null);
+  /** Diálogo "onde enviei" (WhatsApp e Telegram). */
+  const [marcar, setMarcar] = useState<CanalTexto | null>(null);
+  const [destinos, setDestinos] = useState<DestinoLinha[] | null>(null);
+  const [marcados, setMarcados] = useState<Set<string>>(new Set());
+  const [novoDestino, setNovoDestino] = useState('');
+  const [adicionando, setAdicionando] = useState(false);
 
   const [afiliados, setAfiliados] = useState<DadosPorLoja | null>(null);
   const [segredoShopee, setSegredoShopee] = useState(false);
@@ -209,6 +224,7 @@ export function NovaOferta(props: {
     setAviso(null);
     setPrevia(null);
     setNoCelular(null);
+    setRegistros({});
   }
 
   /** Mudou o produto depois de gerar um link: o próximo link vai para uma oferta nova, com os dados novos. */
@@ -389,6 +405,96 @@ export function NovaOferta(props: {
     setCopiado(false);
     setTextoCopiado(false);
     setAviso(null);
+    setErroRegistro(null);
+  }
+
+  const registro = gerado && registros[aba]?.linkId === gerado.id ? registros[aba] : null;
+
+  async function registrar(canal: CanalTipo, alvos: DestinoLinha[]) {
+    const link = gerados[canal];
+    if (!perfil || !link || alvos.length === 0) return;
+    const texto = canal === 'whatsapp' || canal === 'telegram' ? (textos[canal] ?? (calculo ? TEXTO_DO_CANAL[canal](calculo, link.publico) : null)) : null;
+    await servicos.banco.registrarPublicacoes(perfil, {
+      ofertaId: link.ofertaId,
+      linkId: link.id,
+      canal,
+      destinoIds: alvos.map((d) => d.id),
+      texto,
+      preco: preco.ok ? preco.valor : null,
+      cupom: cupom.trim() || null,
+    });
+    setRegistros((r) => ({ ...r, [canal]: { linkId: link.id, nomes: alvos.map((d) => d.nome) } }));
+  }
+
+  /** Stories: um destino só. Na primeira vez ele é criado sozinho. */
+  async function jaPubliquei() {
+    if (!perfil || !gerados.stories) return;
+    setRegistrando(true);
+    setErroRegistro(null);
+    try {
+      const todos = await servicos.banco.listarDestinos(perfil.id);
+      const destino = todos.find((d) => d.tipo === 'stories' && d.ativo) ?? (await servicos.banco.criarDestino(perfil, 'stories', DESTINO_STORIES));
+      await registrar('stories', [destino]);
+    } catch (e) {
+      setErroRegistro(e instanceof Error ? e.message : 'Não consegui registrar a publicação.');
+    } finally {
+      setRegistrando(false);
+    }
+  }
+
+  function abrirMarcar(canal: CanalTexto) {
+    if (!perfil) return;
+    setMarcar(canal);
+    setDestinos(null);
+    setMarcados(new Set());
+    setNovoDestino('');
+    setErroRegistro(null);
+    servicos.banco
+      .listarDestinos(perfil.id)
+      .then((todos) => {
+        const ativos = todos.filter((d) => d.tipo === canal && d.ativo);
+        setDestinos(ativos);
+        // Um destino só (o canal do Telegram, por exemplo): já vem marcado.
+        const [unico] = ativos;
+        if (unico && ativos.length === 1) setMarcados(new Set([unico.id]));
+      })
+      .catch((e: unknown) => {
+        setDestinos([]);
+        setErroRegistro(e instanceof Error ? e.message : 'Não consegui carregar seus grupos e canais.');
+      });
+  }
+
+  async function adicionarDestino() {
+    if (!perfil || !marcar || !novoDestino.trim()) return;
+    setAdicionando(true);
+    setErroRegistro(null);
+    try {
+      const d = await servicos.banco.criarDestino(perfil, marcar, novoDestino);
+      setDestinos((atual) => [...(atual ?? []), d]);
+      setMarcados((m) => new Set([...m, d.id]));
+      setNovoDestino('');
+    } catch (e) {
+      setErroRegistro(e instanceof Error ? e.message : 'Não consegui salvar.');
+    } finally {
+      setAdicionando(false);
+    }
+  }
+
+  async function confirmarMarcados() {
+    if (!marcar || !destinos) return;
+    setRegistrando(true);
+    setErroRegistro(null);
+    try {
+      await registrar(
+        marcar,
+        destinos.filter((d) => marcados.has(d.id)),
+      );
+      setMarcar(null);
+    } catch (e) {
+      setErroRegistro(e instanceof Error ? e.message : 'Não consegui registrar a publicação.');
+    } finally {
+      setRegistrando(false);
+    }
   }
 
   const urlPrevia = previa && previa.formato === a.formato ? previa.url : null;
@@ -637,9 +743,35 @@ export function NovaOferta(props: {
                 {aviso.texto}
               </p>
             )}
-            <button type="button" className="link" disabled title="O registro de envio entra na Etapa 7">
-              {a.confirmar}
-            </button>
+            {registro ? (
+              <div className="resultado ok salvo" role="status">
+                <span>
+                  Registrado em Publicações: <strong>{registro.nomes.join(', ')}</strong>
+                </span>
+                <button type="button" className="link" onClick={() => props.irPara('publicacoes')}>
+                  Ver publicações
+                </button>
+              </div>
+            ) : (
+              <div className="linha-confirmar">
+                <button
+                  type="button"
+                  disabled={!gerado || registrando || !perfil}
+                  title={gerado ? undefined : `Gere o link do ${NOME_ABA[aba]} antes: a publicação fica ligada ao link.`}
+                  onClick={() => (canalTexto ? abrirMarcar(canalTexto) : void jaPubliquei())}
+                >
+                  {registrando && !marcar ? 'Registrando…' : a.confirmar}
+                </button>
+                <small className="apoio">
+                  {story ? 'Depois de postar, marque aqui: a publicação entra em Publicações.' : 'Depois de colar, marque onde enviou: cada grupo conta separado.'}
+                </small>
+              </div>
+            )}
+            {erroRegistro && !marcar && (
+              <p className="resultado erro" role="alert">
+                {erroRegistro}
+              </p>
+            )}
           </div>
         </section>
         <section className="previa" aria-label={story ? 'Prévia do story' : 'Prévia da arte'}>
@@ -706,6 +838,82 @@ export function NovaOferta(props: {
             )}
           </div>
         )}
+      </Dialogo>
+      <Dialogo
+        aberto={!!marcar}
+        titulo={marcar === 'telegram' ? 'Onde você publicou?' : 'Em quais grupos você enviou?'}
+        aoFechar={() => setMarcar(null)}
+        acoes={
+          <>
+            <button type="button" onClick={() => setMarcar(null)}>
+              Cancelar
+            </button>
+            <button type="submit" form="form-marcar" className="principal" disabled={registrando || marcados.size === 0}>
+              {registrando ? 'Registrando…' : marcados.size > 1 ? `Registrar ${marcados.size} envios` : 'Registrar envio'}
+            </button>
+          </>
+        }
+      >
+        <form
+          id="form-marcar"
+          className="pilha-compacta"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void confirmarMarcados();
+          }}
+        >
+          {destinos === null ? (
+            <p className="apoio" role="status">
+              Carregando…
+            </p>
+          ) : destinos.length === 0 ? (
+            <p className="apoio">{marcar === 'telegram' ? 'Nenhum canal cadastrado ainda.' : 'Nenhum grupo cadastrado ainda.'} Escreva o nome abaixo para adicionar.</p>
+          ) : (
+            <fieldset className="lista-marcar">
+              <legend className="so-leitor">{marcar === 'telegram' ? 'Canais' : 'Grupos'}</legend>
+              {destinos.map((d) => (
+                <label className="marcar" key={d.id}>
+                  <input
+                    type="checkbox"
+                    checked={marcados.has(d.id)}
+                    onChange={(e) =>
+                      setMarcados((m) => {
+                        const novo = new Set(m);
+                        if (e.target.checked) novo.add(d.id);
+                        else novo.delete(d.id);
+                        return novo;
+                      })
+                    }
+                  />
+                  {d.nome}
+                </label>
+              ))}
+            </fieldset>
+          )}
+          <div className="linha-url">
+            <input
+              value={novoDestino}
+              maxLength={80}
+              aria-label={marcar === 'telegram' ? 'Nome do novo canal' : 'Nome do novo grupo'}
+              placeholder={marcar === 'telegram' ? 'Outro canal: escreva o nome' : 'Outro grupo: escreva o nome'}
+              onChange={(e) => setNovoDestino(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+                void adicionarDestino();
+              }}
+            />
+            <button type="button" disabled={!novoDestino.trim() || adicionando} onClick={() => void adicionarDestino()}>
+              {adicionando ? 'Adicionando…' : 'Adicionar'}
+            </button>
+          </div>
+          <small>O nome é só para você reconhecer. Nada é enviado para o grupo: aqui só fica anotado onde a oferta saiu.</small>
+          {erroRegistro && (
+            <small className="resultado erro" role="alert">
+              {erroRegistro}
+            </small>
+          )}
+        </form>
       </Dialogo>
     </div>
   );

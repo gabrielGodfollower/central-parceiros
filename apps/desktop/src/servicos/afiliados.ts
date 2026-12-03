@@ -7,6 +7,7 @@ import { invoke, isTauri, type InvokeArgs, type InvokeOptions } from '@tauri-app
 import { arteReal, type Arte } from './arte.ts';
 import { clienteSupabase, type Perfil } from './autenticacao.ts';
 import { celularSupabase, type Celular } from './celular.ts';
+import type { DadosPerfil, DestinoLinha, PublicacaoLinha, Situacao } from './painel.ts';
 
 export interface OfertaNova {
   loja: LojaId;
@@ -27,12 +28,30 @@ export interface LinkNovo {
   slug: string | null;
 }
 
+/** Publicação que a pessoa confirmou ("Já publiquei", "Marcar grupos onde enviei"): uma por destino. */
+export interface PublicacaoNova {
+  ofertaId: string;
+  linkId: string;
+  canal: CanalTipo;
+  destinoIds: string[];
+  texto: string | null;
+  preco: number | null;
+  cupom: string | null;
+}
+
 export interface Banco {
   carregarAfiliados(perfilId: string): Promise<DadosPorLoja>;
   salvarAfiliados(perfil: Perfil, loja: LojaId, dados: DadosLoja): Promise<void>;
   criarOferta(perfil: Perfil, oferta: OfertaNova): Promise<string>;
   /** "slug-repetido" quando o código sorteado já existe: quem chamou sorteia outro. */
-  criarLink(perfil: Perfil, link: LinkNovo): Promise<'ok' | 'slug-repetido'>;
+  criarLink(perfil: Perfil, link: LinkNovo): Promise<{ id: string } | 'slug-repetido'>;
+  /** Ofertas, links, destinos, publicações e os cliques válidos desde `desde`, para as telas de números. */
+  carregarDados(perfilId: string, desde: Date): Promise<DadosPerfil>;
+  listarDestinos(perfilId: string): Promise<DestinoLinha[]>;
+  criarDestino(perfil: Perfil, tipo: CanalTipo, nome: string): Promise<DestinoLinha>;
+  desativarDestino(perfil: Perfil, id: string): Promise<void>;
+  /** Grava "Envio confirmado" em cada destino marcado. */
+  registrarPublicacoes(perfil: Perfil, p: PublicacaoNova): Promise<void>;
 }
 
 /** Comandos do lado Rust. Fora do programa (navegador, testes) `disponivel` é false. */
@@ -113,7 +132,7 @@ export const bancoSupabase: Banco = {
     return data.id as string;
   },
   async criarLink(perfil, l) {
-    const { error } = await clienteSupabase().from('links').insert({
+    const { data, error } = await clienteSupabase().from('links').insert({
       organizacao_id: perfil.organizacaoId,
       perfil_id: perfil.id,
       oferta_id: l.ofertaId,
@@ -122,12 +141,84 @@ export const bancoSupabase: Banco = {
       url_afiliada: l.urlAfiliada,
       id_loja: l.idLoja,
       slug: l.slug,
-    });
+    }).select('id').single();
     if (error?.code === '23505' && /slug/i.test(`${error.message} ${error.details ?? ''}`)) return 'slug-repetido';
+    if (error || !data) throw falha(error);
+    return { id: data.id as string };
+  },
+  async carregarDados(perfilId, desde) {
+    const db = clienteSupabase();
+    const [ofertas, links, destinos, publicacoes, cliques] = await Promise.all([
+      db.from('ofertas').select('id, nome, loja_id, preco, preco_anterior, cupom, criado_em').eq('perfil_id', perfilId).order('criado_em', { ascending: false }).limit(500),
+      db.from('links').select('id, oferta_id, canal, modo, slug, url_afiliada, criado_em').eq('perfil_id', perfilId).order('criado_em', { ascending: false }).limit(2000),
+      db.from('destinos').select('id, tipo, nome, ativo').eq('perfil_id', perfilId).order('criado_em'),
+      db.from('publicacoes').select('id, oferta_id, destino_id, link_id, canal, situacao, publicado_em, criado_em, erro').eq('perfil_id', perfilId).order('criado_em', { ascending: false }).limit(500),
+      db.from('cliques').select('link_id, ocorrido_em').eq('perfil_id', perfilId).eq('tipo', 'valido').gte('ocorrido_em', desde.toISOString()).limit(20000),
+    ]);
+    const erro = ofertas.error ?? links.error ?? destinos.error ?? publicacoes.error ?? cliques.error;
+    if (erro) throw falha(erro);
+    const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+    return {
+      ofertas: (ofertas.data ?? []).map((o) => ({
+        id: o.id, nome: o.nome, loja: o.loja_id as LojaId, preco: num(o.preco), precoAnterior: num(o.preco_anterior), cupom: o.cupom, criadoEm: o.criado_em,
+      })),
+      links: (links.data ?? []).map((l) => ({
+        id: l.id, ofertaId: l.oferta_id, canal: l.canal as CanalTipo, modo: l.modo, slug: l.slug, urlAfiliada: l.url_afiliada, criadoEm: l.criado_em,
+      })),
+      destinos: (destinos.data ?? []).map(destinoDaLinha),
+      publicacoes: (publicacoes.data ?? []).map((p): PublicacaoLinha => ({
+        id: p.id, ofertaId: p.oferta_id, destinoId: p.destino_id, linkId: p.link_id, canal: p.canal as CanalTipo,
+        situacao: p.situacao as Situacao, publicadoEm: p.publicado_em, criadoEm: p.criado_em, erro: p.erro,
+      })),
+      cliques: (cliques.data ?? []).map((c) => ({ linkId: c.link_id, ocorridoEm: c.ocorrido_em })),
+    };
+  },
+  async listarDestinos(perfilId) {
+    const { data, error } = await clienteSupabase().from('destinos').select('id, tipo, nome, ativo').eq('perfil_id', perfilId).order('criado_em');
     if (error) throw falha(error);
-    return 'ok';
+    return (data ?? []).map(destinoDaLinha);
+  },
+  async criarDestino(perfil, tipo, nome) {
+    const { data, error } = await clienteSupabase()
+      .from('destinos')
+      .insert({ organizacao_id: perfil.organizacaoId, perfil_id: perfil.id, tipo, nome: nome.trim() })
+      .select('id, tipo, nome, ativo')
+      .single();
+    if (error || !data) throw falha(error);
+    return destinoDaLinha(data);
+  },
+  async desativarDestino(perfil, id) {
+    const { error } = await clienteSupabase().from('destinos').update({ ativo: false }).eq('id', id).eq('perfil_id', perfil.id);
+    if (error) throw falha(error);
+  },
+  async registrarPublicacoes(perfil, p) {
+    const db = clienteSupabase();
+    const { data: sessao } = await db.auth.getSession();
+    const agora = new Date().toISOString();
+    const { error } = await db.from('publicacoes').insert(
+      p.destinoIds.map((destino) => ({
+        organizacao_id: perfil.organizacaoId,
+        perfil_id: perfil.id,
+        oferta_id: p.ofertaId,
+        destino_id: destino,
+        canal: p.canal,
+        link_id: p.linkId,
+        texto_final: p.texto,
+        preco_divulgado: p.preco,
+        cupom_divulgado: p.cupom,
+        situacao: 'envio_confirmado',
+        publicado_em: agora,
+        confirmado_em: agora,
+        confirmado_por: sessao.session?.user.id ?? null,
+      })),
+    );
+    if (error) throw falha(error);
   },
 };
+
+function destinoDaLinha(d: { id: string; tipo: string; nome: string; ativo: boolean }): DestinoLinha {
+  return { id: d.id, tipo: d.tipo as CanalTipo, nome: d.nome, ativo: d.ativo };
+}
 
 const FORA_DO_PROGRAMA = 'Isso só funciona dentro do programa instalado.';
 
