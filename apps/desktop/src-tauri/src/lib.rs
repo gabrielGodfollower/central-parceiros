@@ -1,5 +1,7 @@
 use serde::Serialize;
 
+pub mod cofre;
+
 /// O que a tela mostra no topo: versão do programa e sistema operacional.
 #[derive(Debug, Serialize, PartialEq, Eq)]
 pub struct InfoPrograma {
@@ -28,10 +30,26 @@ fn info_programa() -> InfoPrograma {
     montar_info()
 }
 
+/// Sessão do login no Cofre do Windows. A tela só passa a chave e o texto; nada vai para arquivo.
+#[tauri::command]
+fn cofre_ler(chave: String) -> Result<Option<String>, String> {
+    cofre::ler(&cofre::CofreDoSistema, &chave)
+}
+
+#[tauri::command]
+fn cofre_gravar(chave: String, valor: String) -> Result<(), String> {
+    cofre::gravar(&mut cofre::CofreDoSistema, &chave, &valor)
+}
+
+#[tauri::command]
+fn cofre_apagar(chave: String) -> Result<(), String> {
+    cofre::apagar(&mut cofre::CofreDoSistema, &chave)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![info_programa])
+        .invoke_handler(tauri::generate_handler![info_programa, cofre_ler, cofre_gravar, cofre_apagar])
         .run(tauri::generate_context!())
         .expect("erro ao abrir o Central Parceiros");
 }
