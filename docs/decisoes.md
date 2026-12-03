@@ -60,3 +60,9 @@ Registro curto do que foi decidido e por quê. Mudança de stack só com nova en
 | 03/12/2026 | Link do adesivo só aparece se for link curto do próprio redirecionador ou `https` de loja atendida | Conta invadida não transforma a página em atalho para golpe. |
 | 03/12/2026 | "Abrir no celular" só liga depois de gerar o link do Stories; mesma arte e mesmo link reabrem o mesmo QR | A página sempre leva o link certo, e clicar de novo não enche a pasta. |
 | 03/12/2026 | QR code pela biblioteca `uqr`, desenhado como SVG na tela, preto no branco também no tema escuro | Biblioteca pequena e sem dependências; câmera lê melhor preto no branco. |
+| 03/12/2026 | Modo demonstração separado, aberto pela tela de entrar, com faixa fixa "Demonstração" | Apresentar antes de existirem contas e grupos. A regra de não inventar número continua no modo real: os exemplos só existem na demonstração, na memória, e somem ao sair. |
+| 03/12/2026 | Na demonstração ficam desligados Shopee, senhas no Cofre e "Abrir no celular"; salvar e copiar a arte são de verdade | Nada sai do computador e nenhuma integração é simulada. |
+| 03/12/2026 | Números calculados no programa a partir das linhas cruas (`painel.ts`), não por views novas | O modo real e a demonstração mostram exatamente as mesmas contas, testadas sem banco. Limite: 30 dias de cliques por leitura. |
+| 03/12/2026 | Dia contado no horário de Brasília | Clique às 23h30 de Brasília é do dia certo, não do dia seguinte em UTC. |
+| 03/12/2026 | "Já publiquei" / "Marcar onde enviei" gravam `envio_confirmado` por destino, ligados ao link gerado | Cada grupo conta separado. O programa não envia nada para WhatsApp ou Telegram: é anotação de quem publicou. Bot oficial do Telegram fica para quando o canal existir. |
+| 03/12/2026 | Remover grupo ou canal só desativa | As publicações antigas continuam com o nome e o banco não perde a ligação. |

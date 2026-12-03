@@ -8,6 +8,7 @@ import { PAGINAS } from './componentes/navegacao.ts';
 import type { Servicos } from './servicos/afiliados.ts';
 import { explicarErroLogin, type Acesso, type Autenticacao, type Usuario } from './servicos/autenticacao.ts';
 import type { EnvioCelular } from './servicos/celular.ts';
+import { DADOS_VAZIOS, type DadosPerfil, type DestinoLinha } from './servicos/painel.ts';
 
 const ENDERECO_CELULAR = 'https://links.exemplo.com/c/Ab3_kQ9-xYz12345678901';
 
@@ -52,13 +53,29 @@ function authFalsa(opcoes: { logado?: boolean; acesso?: Acesso; senhaCerta?: str
 
 const PERFIL = { id: '0b7f3c2e-1a2b-4c3d-8e9f-001122334455', nome: 'Parceira A', apelido: '@parceira', organizacaoId: 'org1' };
 
-function servicosFalsos(op: { dados?: DadosPorLoja; disponivel?: boolean; segredo?: boolean; slugRepetido?: number } = {}) {
+function servicosFalsos(
+  op: { dados?: DadosPorLoja; disponivel?: boolean; segredo?: boolean; slugRepetido?: number; destinos?: DestinoLinha[]; painel?: DadosPerfil } = {},
+) {
   let repetidos = op.slugRepetido ?? 0;
+  let links = 0;
+  const destinos: DestinoLinha[] = structuredClone(op.destinos ?? []);
   const banco = {
     carregarAfiliados: vi.fn(async (): Promise<DadosPorLoja> => op.dados ?? {}),
     salvarAfiliados: vi.fn(async () => {}),
     criarOferta: vi.fn(async () => 'oferta-1'),
-    criarLink: vi.fn(async (): Promise<'ok' | 'slug-repetido'> => (repetidos-- > 0 ? 'slug-repetido' : 'ok')),
+    criarLink: vi.fn(async (): Promise<{ id: string } | 'slug-repetido'> => (repetidos-- > 0 ? 'slug-repetido' : { id: `link-${++links}` })),
+    carregarDados: vi.fn(async (): Promise<DadosPerfil> => structuredClone(op.painel ?? DADOS_VAZIOS)),
+    listarDestinos: vi.fn(async () => structuredClone(destinos)),
+    criarDestino: vi.fn(async (_perfil: unknown, tipo: DestinoLinha['tipo'], nome: string) => {
+      const d: DestinoLinha = { id: `destino-${destinos.length + 1}`, tipo, nome: nome.trim(), ativo: true };
+      destinos.push(d);
+      return { ...d };
+    }),
+    desativarDestino: vi.fn(async (_perfil: unknown, id: string) => {
+      const d = destinos.find((x) => x.id === id);
+      if (d) d.ativo = false;
+    }),
+    registrarPublicacoes: vi.fn(async () => {}),
   };
   const ponte = {
     disponivel: op.disponivel ?? false,
@@ -169,8 +186,24 @@ describe('programa (Vitrine Studio)', () => {
   it('dashboard não mostra número inventado', async () => {
     await abrirLogado();
     irPara('Dashboard');
-    expect(screen.getByText('Ainda sem cliques')).toBeTruthy();
-    expect(screen.queryByText(/\d{2,}/, { selector: '.metrica strong' })).toBeNull();
+    expect(await screen.findByText('Ainda sem cliques')).toBeTruthy();
+    expect(screen.getAllByText('0', { selector: '.metrica strong' })).toHaveLength(4);
+  });
+
+  it('dashboard soma os cliques do banco e mostra a oferta que mais rendeu', async () => {
+    const agora = new Date();
+    const painel: DadosPerfil = {
+      ...DADOS_VAZIOS,
+      ofertas: [{ id: 'o1', nome: 'Fone Bluetooth', loja: 'mercadolivre', preco: 189.9, precoAnterior: null, cupom: null, criadoEm: agora.toISOString() }],
+      links: [{ id: 'l1', ofertaId: 'o1', canal: 'stories', modo: 'redirecionado', slug: 'abcde-st', urlAfiliada: '', criadoEm: agora.toISOString() }],
+      destinos: [{ id: 'd1', tipo: 'stories', nome: 'Stories do Instagram', ativo: true }],
+      cliques: Array.from({ length: 12 }, () => ({ linkId: 'l1', ocorridoEm: agora.toISOString() })),
+    };
+    await abrirLogado(undefined, servicosFalsos({ painel }));
+    irPara('Dashboard');
+    const resumo = await screen.findByRole('region', { name: 'Resumo' });
+    await waitFor(() => expect(within(resumo).getByText('12')).toBeTruthy());
+    expect(await screen.findByText('Fone Bluetooth', { selector: '.ranking span' })).toBeTruthy();
   });
 });
 
@@ -185,7 +218,7 @@ describe('Nova oferta', () => {
     expect(screen.getByText('Marcar grupos onde enviei')).toBeTruthy();
     expect(screen.getByText('1200 × 1000')).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: 'Telegram' }));
-    expect(screen.getByText('Publicar no Telegram')).toBeTruthy();
+    expect(screen.getByText('Marcar onde publiquei')).toBeTruthy();
   });
 
   it('a prévia sempre traz a identificação de publicidade', async () => {
@@ -209,14 +242,14 @@ describe('Nova oferta', () => {
 });
 
 describe('Canais e diálogo comum', () => {
-  it('Telegram → Ver status abre o diálogo legível e fecha pelo botão', async () => {
+  it('Bot do Telegram abre o diálogo legível e fecha pelo botão', async () => {
     await abrirLogado();
     irPara('Canais');
-    fireEvent.click(screen.getByRole('button', { name: 'Ver status' }));
-    const dialogo = screen.getByRole('dialog', { name: 'Telegram' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Publicar sozinho pelo bot do Telegram' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Bot do Telegram' });
     expect(dialogo.hasAttribute('open')).toBe(true);
     expect(dialogo.className).toBe('dialogo');
-    expect(within(dialogo).getByText(/ainda não está conectado/)).toBeTruthy();
+    expect(within(dialogo).getByText(/Cofre do Windows, nunca no banco/)).toBeTruthy();
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Entendi' }));
     await waitFor(() => expect(dialogo.hasAttribute('open')).toBe(false));
   });
@@ -224,10 +257,27 @@ describe('Canais e diálogo comum', () => {
   it('Esc (cancel) fecha o diálogo', async () => {
     await abrirLogado();
     irPara('Canais');
-    fireEvent.click(screen.getByRole('button', { name: 'Ver status' }));
-    const dialogo = screen.getByRole('dialog', { name: 'Telegram' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Publicar sozinho pelo bot do Telegram' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Bot do Telegram' });
     fireEvent(dialogo, new Event('cancel', { cancelable: true }));
     await waitFor(() => expect(dialogo.hasAttribute('open')).toBe(false));
+  });
+
+  it('adiciona e remove um grupo do WhatsApp', async () => {
+    const servicos = servicosFalsos();
+    await abrirLogado(undefined, servicos);
+    irPara('Canais');
+    const whatsapp = within(await screen.findByRole('region', { name: 'WhatsApp' }));
+    expect(whatsapp.getByText('Nenhum grupo cadastrado ainda.')).toBeTruthy();
+    fireEvent.click(whatsapp.getByRole('button', { name: 'Adicionar grupo' }));
+    const dialogo = within(screen.getByRole('dialog', { name: 'Adicionar grupo' }));
+    fireEvent.change(dialogo.getByLabelText('Nome'), { target: { value: '  Ofertas da Ana  ' } });
+    fireEvent.click(dialogo.getByRole('button', { name: 'Salvar' }));
+    expect(await whatsapp.findByRole('heading', { name: 'Ofertas da Ana' })).toBeTruthy();
+    expect(servicos.banco.criarDestino).toHaveBeenCalledWith(PERFIL, 'whatsapp', '  Ofertas da Ana  ');
+    fireEvent.click(whatsapp.getByRole('button', { name: 'Remover' }));
+    await waitFor(() => expect(whatsapp.queryByRole('heading', { name: 'Ofertas da Ana' })).toBeNull());
+    expect(servicos.banco.desativarDestino).toHaveBeenCalledWith(PERFIL, 'destino-1');
   });
 });
 
@@ -769,6 +819,137 @@ describe('Nova oferta: abrir no celular', () => {
     await preencherProduto();
     fireEvent.click(screen.getByRole('tab', { name: 'WhatsApp' }));
     expect(painelCanal().queryByRole('button', { name: 'Abrir no celular' })).toBeNull();
+  });
+});
+
+describe('Nova oferta: marcar onde publicou', () => {
+  async function gerarLink(canal: 'Stories' | 'WhatsApp' | 'Telegram') {
+    if (canal !== 'Stories') fireEvent.click(screen.getByRole('tab', { name: canal }));
+    fireEvent.click(painelCanal().getByRole('button', { name: `Gerar link do ${canal}` }));
+    await painelCanal().findByLabelText(`Link do ${canal}`);
+  }
+
+  it('só libera depois de gerar o link do canal (a publicação fica ligada ao link)', async () => {
+    await abrirLogado(undefined, servicosFalsos({ dados: DADOS_ML }));
+    await preencherProduto();
+    const botao = painelCanal().getByRole('button', { name: 'Já publiquei no Instagram' }) as HTMLButtonElement;
+    expect(botao.disabled).toBe(true);
+    expect(botao.title).toContain('Gere o link do Stories antes');
+  });
+
+  it('"Já publiquei no Instagram" cria o destino do Stories na primeira vez e registra', async () => {
+    const servicos = servicosFalsos({ dados: DADOS_ML });
+    await abrirLogado(undefined, servicos);
+    await preencherProduto();
+    await gerarLink('Stories');
+    fireEvent.click(painelCanal().getByRole('button', { name: 'Já publiquei no Instagram' }));
+    expect(await painelCanal().findByText('Stories do Instagram')).toBeTruthy();
+    expect(servicos.banco.criarDestino).toHaveBeenCalledWith(PERFIL, 'stories', 'Stories do Instagram');
+    expect(servicos.banco.registrarPublicacoes).toHaveBeenCalledWith(PERFIL, {
+      ofertaId: 'oferta-1',
+      linkId: 'link-1',
+      canal: 'stories',
+      destinoIds: ['destino-1'],
+      texto: null,
+      preco: 189.9,
+      cupom: 'FONE10',
+    });
+    fireEvent.click(painelCanal().getByRole('button', { name: 'Ver publicações' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Publicações' })).toBeTruthy();
+  });
+
+  it('da segunda vez usa o Stories que já existe', async () => {
+    const servicos = servicosFalsos({ dados: DADOS_ML, destinos: [{ id: 'st', tipo: 'stories', nome: 'Meu Instagram', ativo: true }] });
+    await abrirLogado(undefined, servicos);
+    await preencherProduto();
+    await gerarLink('Stories');
+    fireEvent.click(painelCanal().getByRole('button', { name: 'Já publiquei no Instagram' }));
+    expect(await painelCanal().findByText('Meu Instagram')).toBeTruthy();
+    expect(servicos.banco.criarDestino).not.toHaveBeenCalled();
+    expect(servicos.banco.registrarPublicacoes).toHaveBeenCalledWith(PERFIL, expect.objectContaining({ destinoIds: ['st'] }));
+  });
+
+  it('WhatsApp: marca os grupos, adiciona um novo na hora e registra um envio por grupo', async () => {
+    const servicos = servicosFalsos({
+      dados: DADOS_ML,
+      destinos: [
+        { id: 'g1', tipo: 'whatsapp', nome: 'Grupo 1', ativo: true },
+        { id: 'g2', tipo: 'whatsapp', nome: 'Grupo 2', ativo: true },
+        { id: 'velho', tipo: 'whatsapp', nome: 'Grupo antigo', ativo: false },
+        { id: 'tg', tipo: 'telegram', nome: 'Canal', ativo: true },
+      ],
+    });
+    await abrirLogado(undefined, servicos);
+    await preencherProduto();
+    await gerarLink('WhatsApp');
+    fireEvent.click(painelCanal().getByRole('button', { name: 'Marcar grupos onde enviei' }));
+    const dialogo = within(screen.getByRole('dialog', { name: 'Em quais grupos você enviou?' }));
+    await dialogo.findByLabelText('Grupo 1');
+    expect(dialogo.queryByLabelText('Grupo antigo')).toBeNull();
+    expect(dialogo.queryByLabelText('Canal')).toBeNull();
+    expect((dialogo.getByRole('button', { name: 'Registrar envio' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(dialogo.getByLabelText('Grupo 2'));
+    fireEvent.change(dialogo.getByLabelText('Nome do novo grupo'), { target: { value: 'Grupo da família' } });
+    fireEvent.click(dialogo.getByRole('button', { name: 'Adicionar' }));
+    expect(((await dialogo.findByLabelText('Grupo da família')) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(dialogo.getByRole('button', { name: 'Registrar 2 envios' }));
+    expect(await painelCanal().findByText('Grupo 2, Grupo da família')).toBeTruthy();
+    expect(servicos.banco.registrarPublicacoes).toHaveBeenCalledWith(
+      PERFIL,
+      expect.objectContaining({ canal: 'whatsapp', linkId: 'link-1', destinoIds: ['g2', 'destino-5'], texto: expect.stringContaining('-wa') }),
+    );
+  });
+
+  it('Telegram com um canal só: já vem marcado', async () => {
+    const servicos = servicosFalsos({ dados: DADOS_ML, destinos: [{ id: 'tg', tipo: 'telegram', nome: 'Canal de ofertas', ativo: true }] });
+    await abrirLogado(undefined, servicos);
+    await preencherProduto();
+    await gerarLink('Telegram');
+    fireEvent.click(painelCanal().getByRole('button', { name: 'Marcar onde publiquei' }));
+    const dialogo = within(screen.getByRole('dialog', { name: 'Onde você publicou?' }));
+    expect(((await dialogo.findByLabelText('Canal de ofertas')) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(dialogo.getByRole('button', { name: 'Registrar envio' }));
+    expect(await painelCanal().findByText('Canal de ofertas')).toBeTruthy();
+    expect(servicos.banco.registrarPublicacoes).toHaveBeenCalledWith(PERFIL, expect.objectContaining({ canal: 'telegram', destinoIds: ['tg'] }));
+  });
+
+  it('erro do banco aparece em português e o diálogo continua aberto', async () => {
+    const servicos = servicosFalsos({ dados: DADOS_ML, destinos: [{ id: 'g1', tipo: 'whatsapp', nome: 'Grupo 1', ativo: true }] });
+    servicos.banco.registrarPublicacoes.mockRejectedValueOnce(new Error('Sem internet agora. Tente de novo.'));
+    await abrirLogado(undefined, servicos);
+    await preencherProduto();
+    await gerarLink('WhatsApp');
+    fireEvent.click(painelCanal().getByRole('button', { name: 'Marcar grupos onde enviei' }));
+    const dialogo = within(screen.getByRole('dialog', { name: 'Em quais grupos você enviou?' }));
+    await dialogo.findByLabelText('Grupo 1');
+    fireEvent.click(dialogo.getByRole('button', { name: 'Registrar envio' }));
+    expect((await dialogo.findByRole('alert')).textContent).toBe('Sem internet agora. Tente de novo.');
+    expect(painelCanal().getByRole('button', { name: 'Marcar grupos onde enviei' })).toBeTruthy();
+  });
+});
+
+describe('Demonstração', () => {
+  it('entra pela tela de login com o nome escolhido, mostra a faixa e números de exemplo, e sai', async () => {
+    const servicos = servicosFalsos();
+    render(<App auth={authFalsa({ logado: false })} servicos={servicos} />);
+    fireEvent.change(await screen.findByLabelText('Nome que aparece na arte (opcional)'), { target: { value: '@ana' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ver demonstração' }));
+    await screen.findByRole('navigation', { name: 'Menu principal' });
+    expect(screen.getByText(/dados de exemplo/).closest('[role="status"]')).toBeTruthy();
+    expect(screen.getByText('@ana')).toBeTruthy();
+
+    irPara('Dashboard');
+    const resumo = await screen.findByRole('region', { name: 'Resumo' });
+    await waitFor(() => expect(Number(resumo.querySelectorAll('.metrica strong')[1]?.textContent?.replace(/\D/g, '') ?? 0)).toBeGreaterThan(0));
+    irPara('Canais');
+    expect(await screen.findByRole('heading', { name: 'Grupo de ofertas 1' })).toBeTruthy();
+    // Nada da demonstração passa pelo banco de verdade.
+    expect(servicos.banco.carregarDados).not.toHaveBeenCalled();
+    expect(servicos.banco.listarDestinos).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sair da demonstração' }));
+    expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeTruthy();
+    expect(screen.queryByText(/dados de exemplo/)).toBeNull();
   });
 });
 

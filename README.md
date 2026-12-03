@@ -2,7 +2,7 @@
 
 Programa para Windows que transforma um link de produto em oferta pronta para divulgar: troca pela tag de afiliado, gera texto e arte, envia para o Telegram, prepara o WhatsApp e os Stories, e conta os cliques 24 horas por dia num redirecionador na nuvem.
 
-> Situação: **Etapa 6b (abrir no celular)**. Login, as 7 telas, dados de afiliado por perfil, links curtos por canal, arte (story e feed) e textos do WhatsApp e do Telegram prontos para salvar e copiar, e o story aberto no celular por QR code; o redirecionador de cliques já está no ar. As funções de verdade entram etapa por etapa (veja `docs/arquitetura.md`). Primeiro acesso: `docs/primeiro-acesso.md`. Lojas: `docs/lojas-e-afiliados.md`. Textos e artes: `docs/textos-e-artes.md`. Celular: `docs/abrir-no-celular.md`.
+> Situação: **pronto para apresentar (modo demonstração)**. Login, as 7 telas com números de verdade (cliques por dia, canal, oferta e loja), grupos e canais por perfil, links curtos por canal, arte e textos prontos para salvar e copiar, o story aberto no celular por QR code e "Já publiquei" / "Marcar onde enviei" registrando cada publicação. O redirecionador de cliques já está no ar. Para apresentar sem contas: botão **Ver demonstração** na tela de entrar (`docs/modo-demonstracao.md`). Primeiro acesso: `docs/primeiro-acesso.md`. Lojas: `docs/lojas-e-afiliados.md`. Textos e artes: `docs/textos-e-artes.md`. Celular: `docs/abrir-no-celular.md`.
 
 ## Estrutura
 
