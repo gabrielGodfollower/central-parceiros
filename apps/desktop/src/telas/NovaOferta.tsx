@@ -4,10 +4,13 @@ import { ADAPTADORES, lojaConfigurada, type DadosPorLoja } from '@central/lojas'
 import { LINK_PENDENTE, SELO_PUBLICIDADE, calcularOferta, lerPreco, nomeDeArquivo, textoTelegram, textoWhatsApp } from '@central/nucleo';
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { Cabecalho } from '../componentes/Cabecalho.tsx';
+import { Dialogo } from '../componentes/Dialogo.tsx';
 import { LerLink } from '../componentes/LerLink.tsx';
 import type { Pagina } from '../componentes/navegacao.ts';
+import { QrCode } from '../componentes/QrCode.tsx';
 import type { Servicos } from '../servicos/afiliados.ts';
 import type { Perfil } from '../servicos/autenticacao.ts';
+import type { StoryNoCelular } from '../servicos/celular.ts';
 import { gerarLinkDoCanal, lerProduto, type Leitura, type LinkGerado } from '../servicos/gerarLink.ts';
 
 // Ordem das abas: Stories primeiro (canal principal da parceira).
@@ -25,6 +28,12 @@ const TEXTO_DO_CANAL: Record<CanalTexto, typeof textoWhatsApp> = { whatsapp: tex
 
 type Aviso = { tipo: 'ok' | 'erro'; texto: string };
 type Salvo = { aba: CanalTipo; arquivo: string; caminho: string | null };
+/** Story já mandado para o celular: com a mesma arte e o mesmo link, o QR code reabre sem mandar de novo. */
+type NoCelular = { dados: DadosArte; link: string; story: StoryNoCelular };
+/** Reaproveita o envio anterior só se ainda faltar pelo menos 1 hora para a página expirar. */
+const FOLGA_CELULAR_MS = 60 * 60 * 1000;
+
+const dataEHora = (d: Date) => d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 /** Baixa o PNG pelo navegador (fora do programa, onde não dá para gravar na pasta Imagens). */
 function baixarArquivo(png: Uint8Array<ArrayBuffer>, arquivo: string) {
@@ -72,9 +81,12 @@ export function NovaOferta(props: {
   const [textoCopiado, setTextoCopiado] = useState(false);
   const [previa, setPrevia] = useState<{ formato: 'story' | 'feed'; url: string } | null>(null);
   const [erroPrevia, setErroPrevia] = useState(false);
-  const [ocupado, setOcupado] = useState<'salvar' | 'copiar' | null>(null);
+  const [ocupado, setOcupado] = useState<'salvar' | 'copiar' | 'celular' | null>(null);
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const [salvo, setSalvo] = useState<Salvo | null>(null);
+  const [noCelular, setNoCelular] = useState<NoCelular | null>(null);
+  const [qrAberto, setQrAberto] = useState(false);
+  const [copiaParceira, setCopiaParceira] = useState<'ok' | 'erro' | null>(null);
 
   const [afiliados, setAfiliados] = useState<DadosPorLoja | null>(null);
   const [segredoShopee, setSegredoShopee] = useState(false);
@@ -196,6 +208,7 @@ export function NovaOferta(props: {
     setSalvo(null);
     setAviso(null);
     setPrevia(null);
+    setNoCelular(null);
   }
 
   /** Mudou o produto depois de gerar um link: o próximo link vai para uma oferta nova, com os dados novos. */
@@ -334,6 +347,39 @@ export function NovaOferta(props: {
       setAviso({ tipo: 'erro', texto: `Não consegui copiar a arte. Use “${a.principal}” e anexe o arquivo.` });
     } finally {
       setOcupado(null);
+    }
+  }
+
+  const linkStories = gerados.stories?.publico ?? null;
+
+  async function abrirNoCelular() {
+    if (!dadosArte || arteBloqueio || !linkStories) return;
+    setCopiaParceira(null);
+    if (noCelular && noCelular.dados === dadosArte && noCelular.link === linkStories && noCelular.story.expiraEm.getTime() - Date.now() > FOLGA_CELULAR_MS) {
+      setQrAberto(true);
+      return;
+    }
+    setOcupado('celular');
+    setAviso(null);
+    try {
+      const png = await servicos.arte.png(dadosArte);
+      const enviado = await servicos.celular.enviar({ png, link: linkStories, nome: `${nomeDeArquivo(nome)}-story` });
+      setNoCelular({ dados: dadosArte, link: linkStories, story: enviado });
+      setQrAberto(true);
+    } catch (e) {
+      setAviso({ tipo: 'erro', texto: e instanceof Error ? e.message : 'Não consegui mandar o story para o celular.' });
+    } finally {
+      setOcupado(null);
+    }
+  }
+
+  async function copiarLinkParceira() {
+    if (!noCelular) return;
+    try {
+      await navigator.clipboard.writeText(noCelular.story.endereco);
+      setCopiaParceira('ok');
+    } catch {
+      setCopiaParceira('erro');
     }
   }
 
@@ -535,6 +581,16 @@ export function NovaOferta(props: {
               <button type="button" disabled={!!arteBloqueio || !!ocupado} title={arteBloqueio ?? undefined} onClick={() => void copiarArte()}>
                 {ocupado === 'copiar' ? 'Copiando…' : 'Copiar arte'}
               </button>
+              {story && (
+                <button
+                  type="button"
+                  disabled={!!arteBloqueio || !!ocupado || !linkStories}
+                  title={arteBloqueio ?? (linkStories ? 'Mostra um QR code: o celular abre o story e o link do adesivo' : 'Gere o link do Stories antes: a página do celular leva o link do adesivo.')}
+                  onClick={() => void abrirNoCelular()}
+                >
+                  {ocupado === 'celular' ? 'Mandando para o celular…' : 'Abrir no celular'}
+                </button>
+              )}
               {canalTexto && (
                 <button
                   type="button"
@@ -547,6 +603,7 @@ export function NovaOferta(props: {
               )}
             </div>
             {canalTexto && lido && !gerados[canalTexto] && <small>Gere o link do {NOME_ABA[canalTexto]} para copiar o texto com o link.</small>}
+            {story && lido && !linkStories && <small>Gere o link do Stories para abrir o story no celular junto com o link do adesivo.</small>}
             {salvoAqui && (
               <div className="resultado ok salvo" role="status">
                 <span>
@@ -611,6 +668,45 @@ export function NovaOferta(props: {
           )}
         </section>
       </div>
+      <Dialogo
+        aberto={qrAberto && !!noCelular}
+        titulo="Abrir no celular"
+        aoFechar={() => setQrAberto(false)}
+        acoes={
+          <>
+            <button type="button" onClick={() => void copiarLinkParceira()}>
+              {copiaParceira === 'ok' ? 'Link copiado' : 'Copiar link para a parceira'}
+            </button>
+            <button type="button" className="principal" onClick={() => setQrAberto(false)}>
+              Pronto
+            </button>
+          </>
+        }
+      >
+        {noCelular && (
+          <div className="celular">
+            <QrCode texto={noCelular.story.endereco} rotulo="QR code da página do story no celular" />
+            <p>Aponte a câmera do celular para o QR code. A página tem o story para salvar e o link do adesivo para copiar.</p>
+            <textarea
+              readOnly
+              rows={2}
+              className="link-gerado endereco-celular"
+              value={noCelular.story.endereco}
+              aria-label="Endereço da página no celular"
+              onFocus={(e) => e.target.select()}
+            />
+            {copiaParceira === 'erro' ? (
+              <small className="resultado erro" role="alert">
+                Não consegui copiar. Selecione o endereço e use Ctrl+C.
+              </small>
+            ) : (
+              <small>
+                Para a parceira abrir no celular dela, copie o link e mande pelo WhatsApp. Vale por 24 horas, até {dataEHora(noCelular.story.expiraEm)}.
+              </small>
+            )}
+          </div>
+        )}
+      </Dialogo>
     </div>
   );
 }

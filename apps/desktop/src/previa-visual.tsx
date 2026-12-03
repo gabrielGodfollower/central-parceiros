@@ -7,6 +7,8 @@ import { App } from './App.tsx';
 import type { Servicos } from './servicos/afiliados.ts';
 import { naoAbrirArquivoArrastado } from './servicos/arrastar.ts';
 import { arteReal } from './servicos/arte.ts';
+import { sortearCodigo } from './servicos/celular.ts';
+import { ENDERECO_LINKS } from './servicos/config.ts';
 import type { Autenticacao } from './servicos/autenticacao.ts';
 import { aplicarTemaSalvo } from './servicos/tema.ts';
 import './estilos/global.css';
@@ -38,6 +40,13 @@ const servicos: Servicos = {
     mostrarArte: async () => {},
   },
   arte: arteReal,
+  // Não sobe nada: só devolve um endereço com a cara do de verdade para ver o QR code.
+  celular: {
+    enviar: async () => {
+      await new Promise((r) => setTimeout(r, 400));
+      return { endereco: `${ENDERECO_LINKS}/c/${sortearCodigo()}`, expiraEm: new Date(Date.now() + 24 * 60 * 60 * 1000) };
+    },
+  },
 };
 aplicarTemaSalvo();
 naoAbrirArquivoArrastado();

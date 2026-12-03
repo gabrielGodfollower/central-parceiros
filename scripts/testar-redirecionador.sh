@@ -27,7 +27,21 @@ psql "$url" -qAt -v ON_ERROR_STOP=1 -f "$raiz/supabase/tests/supabase_local.sql"
 for m in "$raiz"/supabase/migrations/*.sql; do psql "$url" -qAt -v ON_ERROR_STOP=1 -f "$m" >/dev/null; done
 psql "$url" -qAt -v ON_ERROR_STOP=1 -f "$raiz/apps/redirecionador/e2e/semente.sql" >/dev/null
 
-setsid node "$raiz/apps/redirecionador/e2e/supabase-falso.mjs" "$url" "$porta_banco" &
+# Pasta "celular" do Storage: um story válido e um de dois dias atrás (vencido).
+storage="$estado/storage"
+mkdir -p "$storage"
+codigo='Ab3_kQ9-xYz12345678901'
+vencido='Vencido0000000000000_1'
+python3 -c 'import sys,zlib,struct
+def bloco(t,d): return struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)&0xffffffff)
+png=b"\x89PNG\r\n\x1a\n"+bloco(b"IHDR",struct.pack(">IIBBBBB",1,1,8,2,0,0,0))+bloco(b"IDAT",zlib.compress(b"\x00\x1f\x6f\x5c"))+bloco(b"IEND",b"")
+open(sys.argv[1],"wb").write(png)' "$storage/$codigo.png"
+printf '{"link":"http://127.0.0.1:%s/ta-st","nome":"fone-story","criadoEm":"agora"}' "$porta_worker" >"$storage/$codigo.json"
+cp "$storage/$codigo.png" "$storage/$vencido.png"
+cp "$storage/$codigo.json" "$storage/$vencido.json"
+touch -d '2 days ago' "$storage/$vencido.png" "$storage/$vencido.json"
+
+setsid node "$raiz/apps/redirecionador/e2e/supabase-falso.mjs" "$url" "$porta_banco" "$storage" &
 pids+=($!)
 (
   cd "$raiz/apps/redirecionador"
@@ -56,7 +70,7 @@ esperar_cliques() { # condição, quantidade (o clique é gravado em segundo pla
 celular='Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 357.0.0.25.101'
 destino='https://s.shopee.com.br/abc?smtt=1'
 
-confere "saúde" '{"ok":true,"servico":"redirecionador","versao":"0.3.0","configurado":true}' "$(curl -s "$w/saude")"
+confere "saúde" '{"ok":true,"servico":"redirecionador","versao":"0.4.0","configurado":true}' "$(curl -s "$w/saude")"
 confere "primeiro clique redireciona" "302 $destino" "$(abrir -A "$celular" -e 'https://l.instagram.com/?u=x' "$w/ta-st")"
 esperar_cliques "tipo = 'valido'" 1
 confere "clique gravado com aparelho e origem (só domínio)" "1" "$(contar "tipo = 'valido' and aparelho = 'celular' and origem = 'l.instagram.com'")"
@@ -87,6 +101,19 @@ confere "agendamento envia a fila" "4" "$(contar "tipo = 'valido'")"
 curl -s -o /dev/null "$w/__scheduled?cron=*/10+*+*+*+*"
 sleep 1
 confere "fila não reenvia (sem contar duas vezes)" "4" "$(contar "tipo = 'valido'")"
+status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+pagina="$(curl -s -A "$celular" "$w/c/$codigo")"
+confere "celular: página do story abre" "200" "$(status -A "$celular" "$w/c/$codigo")"
+confere "celular: página mostra o link do adesivo" "1" "$(grep -c ">http://127.0.0.1:$porta_worker/ta-st</textarea>" <<<"$pagina")"
+confere "celular: botão salva com o nome do arquivo" "1" "$(grep -c 'download="fone-story.png"' <<<"$pagina")"
+confere "celular: validade em horário de Brasília" "1" "$(grep -cE 'Disponível até [0-9]{2}/[0-9]{2}, [0-9]{2}:[0-9]{2}' <<<"$pagina")"
+confere "celular: imagem vem igual ao arquivo" "$(sha256sum <"$storage/$codigo.png")" "$(curl -s "$w/c/$codigo/story.png" | sha256sum)"
+confere "celular: imagem como PNG" "image/png" "$(curl -s -o /dev/null -w '%{content_type}' "$w/c/$codigo/story.png")"
+confere "celular: script da página" "200" "$(status "$w/c/pagina.js")"
+confere "celular: story de dois dias atrás expirou" "410" "$(status "$w/c/$vencido")"
+confere "celular: imagem vencida também" "410" "$(status "$w/c/$vencido/story.png")"
+confere "celular: código que não existe" "404" "$(status "$w/c/Naoexiste000000000000_")"
+confere "celular: nenhum clique contado por abrir a página" "4" "$(contar "tipo = 'valido'")"
 confere "IP não é guardado em lugar nenhum" "0" "$(psql "$url" -qAt -c "select count(*) from information_schema.columns where table_name = 'cliques' and column_name ~ '(^|_)ip($|_)'")"
 
 if ((falhas > 0)); then

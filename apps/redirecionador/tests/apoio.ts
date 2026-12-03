@@ -42,18 +42,45 @@ export class KvFalso implements ArmazemKv {
 
 export type Chamada = { url: string; init: RequestInit; corpo: Record<string, unknown> };
 
+export type ArquivoFalso = { corpo: string | Uint8Array<ArrayBuffer>; tipo: string; modificado: Date | null };
+export const PREFIXO_STORAGE = 'https://projeto.supabase.co/storage/v1/object/public/celular/';
+
 /** Supabase falso: responde conforme a função passada, ou derruba a conexão. */
 export class SupabaseFalso {
   chamadas: Chamada[] = [];
   resposta: (corpo: Record<string, unknown>) => Response | 'cair' = () => Response.json([]);
+  /** Pasta pública "celular" do Storage: nome do arquivo → conteúdo. */
+  arquivos = new Map<string, ArquivoFalso>();
+  /** Força uma resposta do Storage (status HTTP) ou queda de conexão. */
+  storage: number | 'cair' | null = null;
+  leiturasStorage: { url: string; init: RequestInit }[] = [];
 
   buscar = async (url: string, init: RequestInit): Promise<Response> => {
+    if (url.startsWith(PREFIXO_STORAGE)) return this.lerStorage(url, init);
     const corpo = JSON.parse(String(init.body)) as Record<string, unknown>;
     this.chamadas.push({ url, init, corpo });
     const r = this.resposta(corpo);
     if (r === 'cair') throw new TypeError('fetch failed');
     return r;
   };
+
+  private lerStorage(url: string, init: RequestInit): Response {
+    this.leiturasStorage.push({ url, init });
+    if (this.storage === 'cair') throw new TypeError('fetch failed');
+    if (this.storage !== null) return new Response('{}', { status: this.storage });
+    const a = this.arquivos.get(url.slice(PREFIXO_STORAGE.length));
+    // Como o Storage: arquivo que não existe vem como 400.
+    if (!a) return Response.json({ statusCode: '404', error: 'not_found', message: 'Object not found' }, { status: 400 });
+    const headers: Record<string, string> = { 'content-type': a.tipo };
+    if (a.modificado) headers['last-modified'] = a.modificado.toUTCString();
+    return new Response(a.corpo, { headers });
+  }
+
+  /** Story mandado pelo programa: PNG + JSON, gravados no instante `modificado`. */
+  story(codigo: string, dados: Record<string, unknown>, modificado: Date | null = new Date('2026-12-03T21:00:00Z')) {
+    this.arquivos.set(`${codigo}.png`, { corpo: PNG_FALSO, tipo: 'image/png', modificado });
+    this.arquivos.set(`${codigo}.json`, { corpo: JSON.stringify(dados), tipo: 'application/json', modificado });
+  }
 
   /** Links "cadastrados": slug → destino (null = desativado). */
   links(mapa: Record<string, string | null>) {
@@ -65,6 +92,8 @@ export class SupabaseFalso {
     };
   }
 }
+
+export const PNG_FALSO = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3, 4]);
 
 export const ENV_BASE = {
   SUPABASE_URL: 'https://projeto.supabase.co',
