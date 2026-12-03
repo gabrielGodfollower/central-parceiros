@@ -15,10 +15,10 @@ Leva uns 10 minutos, uma vez só.
    para escolher um subdomínio `workers.dev` (ex.: `pitpromos`). Escolha e confirme.
 2. Copie o **Account ID**: fica na página inicial de **Workers & Pages**, na coluna da direita
    (ou na barra de endereço: `dash.cloudflare.com/<ACCOUNT_ID>/...`).
-3. Crie o token: ícone de perfil → **My Profile** → **API Tokens** → **Create Token** →
-   modelo **Edit Cloudflare Workers** → **Use template**. Em *Account Resources* escolha a sua conta,
-   em *Zone Resources* deixe **All zones** → **Continue to summary** → **Create Token**.
-   Copie o token (ele só aparece uma vez).
+3. Crie o token: ícone de perfil → **My Profile** → **API Tokens** → **Create Token**.
+   Em **Policies**, clique em **Edit Cloudflare Workers** (13 permissions). Se pedir a conta, marque a sua;
+   se pedir zonas, deixe **All zones**. Validade pode ficar **No expiration** e o filtro de IP vazio.
+   **Continue to summary** → **Create Token**. Copie o token (ele só aparece uma vez).
 
 ## Passo 2 · Supabase: gerar o segredo do redirecionador
 
