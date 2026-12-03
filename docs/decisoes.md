@@ -22,3 +22,10 @@ Registro curto do que foi decidido e por quê. Mudança de stack só com nova en
 | 03/12/2026 | Cliques com ID único e filtro de prévia automática | Telegram e WhatsApp abrem o link sozinhos para montar a prévia; isso não pode inflar o dashboard. |
 | 03/12/2026 | Worker com cópia dos links ativos (KV) | Link já divulgado não pode parar se o Supabase falhar. Limites grátis: Workers 100 mil req/dia, KV 100 mil leituras/dia, Queues 10 mil operações/dia, Supabase 500 MB e pausa por inatividade. |
 | 03/12/2026 | Preço, selo e texto saem do mesmo cálculo; "Publicidade · link de afiliada" na arte | Evita selo errado (ex.: 36%, não 37%) e segue a orientação da Senacon de identificação clara. |
+| 03/12/2026 | Um link por publicação a medir (não por oferta + canal) | Dois stories do mesmo produto em dias diferentes precisam de números separados. |
+| 03/12/2026 | Sem tabela `canais`: `destinos.tipo` (stories, whatsapp, telegram) | Os três canais são fixos; menos uma tabela. |
+| 03/12/2026 | Integridade por chaves compostas (perfil/organização, destino/link/canal) | O banco recusa publicação com destino ou link de outro perfil, mesmo se o programa errar. |
+| 03/12/2026 | Funções `pode_ver_perfil`, `eh_membro`, `eh_admin` (security definer) nas políticas | Regras curtas, iguais em todas as tabelas, sem recursão de RLS. |
+| 03/12/2026 | Só admin concede acesso a perfis (`membro_perfil`) | A parceira não consegue se dar acesso a outro perfil. |
+| 03/12/2026 | Imagens do QR no Supabase Storage (não R2) | R2 pede cartão mesmo no plano grátis. Entra na etapa 6. |
+| 03/12/2026 | "Copiar link para a parceira" ao lado do QR; envio da peça pelo bot do Telegram como opcional; PWA só quando ela montar ofertas pelo celular | Revisão da escolha de plataforma (Tauri + nuvem + página temporária mantida). |

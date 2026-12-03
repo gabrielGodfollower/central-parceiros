@@ -14,7 +14,8 @@
     "test": "vitest run",
     "test:rust": "cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml",
     "typecheck": "pnpm -r --parallel typecheck",
-    "verificar": "pnpm typecheck && pnpm test"
+    "verificar": "pnpm typecheck && pnpm test",
+    "test:banco": "scripts/testar-banco.sh"
   },
   "devDependencies": {
     "typescript": "~6.0.3",
