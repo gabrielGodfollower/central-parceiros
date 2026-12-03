@@ -45,3 +45,12 @@ Registro curto do que foi decidido e por quê. Mudança de stack só com nova en
 | 03/12/2026 | "O link que colei já é o meu link de afiliado" | Usar o link do portal da loja enquanto a API não é liberada (Shopee pode levar dias). |
 | 03/12/2026 | Link encurtado aberto pelo programa só até achar a loja | Descobre o produto sem baixar a página da loja nem simular navegador. |
 | 03/12/2026 | Mudou nome, preço ou cupom depois de gerar um link: o próximo link vai para uma oferta nova | Os links já divulgados continuam ligados aos dados que estavam valendo quando foram gerados. |
+| 03/12/2026 | Arte desenhada no próprio programa: Satori gera o SVG da prévia e o resvg (WebAssembly) transforma o mesmo SVG em PNG | Prévia em milissegundos, PNG igual ao que a prévia mostra, funciona sem internet e é testada em Node. |
+| 03/12/2026 | Foto do produto por Ctrl+V, arrastar ou escolher arquivo; reduzida a 1.200 px, JPEG com fundo branco, só no PC | Sem baixar a página da loja (nada de raspagem) e sem problema de CORS ou WebP. A foto não vai para a nuvem. |
+| 03/12/2026 | PNG salvo em Imagens › Vitrine Studio pelo lado Rust, sem sobrescrever; a tela manda só nome (`a-z0-9-`) e bytes PNG | A tela não consegue gravar nem abrir nada fora dessa pasta. |
+| 03/12/2026 | CSP ganha só `'wasm-unsafe-eval'`; Yoga do Satori carregado como arquivo (cópia do que o satori embute) | Libera WebAssembly sem liberar `eval`. O satori, sozinho, faz `fetch` de `data:` (bloqueado pela CSP) e o `yoga.wasm` solto no pacote 0.18.3 veio corrompido; um teste confere a cópia. |
+| 03/12/2026 | Texto de cada canal editável; o link entra sozinho (também no texto editado); "Copiar texto" só depois do link | Nunca sai texto com "(gere o link do canal)" ou com link de outro canal. |
+| 03/12/2026 | "Preço antes" opcional; selo e preço riscado só quando ele é maior que o preço | Não mostra desconto que não existe. |
+| 03/12/2026 | Cabeçalho da arte "Ofertas da <apelido do perfil>" | Cada perfil sai com o próprio nome, sem configurar nada. |
+| 03/12/2026 | Janela com `dragDropEnabled: false` | Sem isso o Tauri segura o arquivo arrastado e a tela não recebe a foto. |
+| 03/12/2026 | "Abrir no celular" (QR) em PR separado, depois da Etapa 6 | Precisa de Storage, página temporária no Worker e migração; PR menor para revisar. |

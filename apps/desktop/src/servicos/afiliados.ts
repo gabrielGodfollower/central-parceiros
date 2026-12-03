@@ -3,7 +3,8 @@
 
 import type { CanalTipo, LojaId } from '@central/contratos';
 import type { DadosLoja, DadosPorLoja, ModoLink } from '@central/lojas';
-import { invoke, isTauri } from '@tauri-apps/api/core';
+import { invoke, isTauri, type InvokeArgs, type InvokeOptions } from '@tauri-apps/api/core';
+import { arteReal, type Arte } from './arte.ts';
 import { clienteSupabase, type Perfil } from './autenticacao.ts';
 
 export interface OfertaNova {
@@ -11,6 +12,8 @@ export interface OfertaNova {
   nome: string;
   urlProduto: string;
   preco: number | null;
+  /** "De R$ 299,00": só vira selo de desconto quando é maior que o preço. */
+  precoAnterior: number | null;
   cupom: string | null;
 }
 
@@ -39,11 +42,21 @@ export interface Ponte {
   segredoExiste(loja: LojaId, perfilId: string): Promise<boolean>;
   gravarSegredo(loja: LojaId, perfilId: string, valor: string): Promise<void>;
   apagarSegredo(loja: LojaId, perfilId: string): Promise<void>;
+  /** Grava a arte em Imagens > Vitrine Studio (sem sobrescrever) e devolve onde ficou. */
+  salvarArte(nome: string, png: Uint8Array<ArrayBuffer>): Promise<ArteSalva>;
+  /** Abre a pasta com a arte selecionada. */
+  mostrarArte(arquivo: string): Promise<void>;
+}
+
+export interface ArteSalva {
+  caminho: string;
+  arquivo: string;
 }
 
 export interface Servicos {
   banco: Banco;
   ponte: Ponte;
+  arte: Arte;
 }
 
 /** Mensagem em português para os erros do banco que a pessoa pode encontrar. */
@@ -88,6 +101,7 @@ export const bancoSupabase: Banco = {
         nome: o.nome,
         url_produto: o.urlProduto,
         preco: o.preco,
+        preco_anterior: o.precoAnterior,
         cupom: o.cupom,
       })
       .select('id')
@@ -115,10 +129,10 @@ export const bancoSupabase: Banco = {
 const FORA_DO_PROGRAMA = 'Isso só funciona dentro do programa instalado.';
 
 /** Erro do lado Rust chega como texto; vira Error com a mesma mensagem. */
-async function chamar<T>(comando: string, args: Record<string, unknown>): Promise<T> {
+async function chamar<T>(comando: string, args: InvokeArgs, opcoes?: InvokeOptions): Promise<T> {
   if (!isTauri()) throw new Error(FORA_DO_PROGRAMA);
   try {
-    return await invoke<T>(comando, args);
+    return await invoke<T>(comando, args, opcoes);
   } catch (e) {
     throw new Error(typeof e === 'string' ? e : e instanceof Error ? e.message : 'Erro no programa.');
   }
@@ -133,6 +147,9 @@ export const ponteTauri: Ponte = {
   segredoExiste: async (loja, perfil) => (isTauri() ? chamar<boolean>('segredo_loja_existe', { loja, perfil }) : false),
   gravarSegredo: (loja, perfil, valor) => chamar<void>('segredo_loja_gravar', { loja, perfil, valor }),
   apagarSegredo: (loja, perfil) => chamar<void>('segredo_loja_apagar', { loja, perfil }),
+  // O PNG vai cru (sem virar JSON); o nome vai no cabeçalho.
+  salvarArte: (nome, png) => chamar<ArteSalva>('salvar_arte', png, { headers: { nome } }),
+  mostrarArte: (arquivo) => chamar<void>('mostrar_arte', { arquivo }),
 };
 
-export const servicosReais: Servicos = { banco: bancoSupabase, ponte: ponteTauri };
+export const servicosReais: Servicos = { banco: bancoSupabase, ponte: ponteTauri, arte: arteReal };

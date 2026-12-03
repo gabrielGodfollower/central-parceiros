@@ -2,23 +2,24 @@
 
 Programa para Windows que transforma um link de produto em oferta pronta para divulgar: troca pela tag de afiliado, gera texto e arte, envia para o Telegram, prepara o WhatsApp e os Stories, e conta os cliques 24 horas por dia num redirecionador na nuvem.
 
-> Situação: **Etapa 5 (afiliados)**. Login, as 7 telas, dados de afiliado por perfil e links curtos por canal; o redirecionador de cliques já está no ar. As funções de verdade entram etapa por etapa (veja `docs/arquitetura.md`). Primeiro acesso: `docs/primeiro-acesso.md`. Lojas: `docs/lojas-e-afiliados.md`.
+> Situação: **Etapa 6 (textos e artes)**. Login, as 7 telas, dados de afiliado por perfil, links curtos por canal, e arte (story e feed) e textos do WhatsApp e do Telegram prontos para salvar e copiar; o redirecionador de cliques já está no ar. As funções de verdade entram etapa por etapa (veja `docs/arquitetura.md`). Primeiro acesso: `docs/primeiro-acesso.md`. Lojas: `docs/lojas-e-afiliados.md`. Textos e artes: `docs/textos-e-artes.md`.
 
 ## Estrutura
 
 ```
 apps/desktop          Programa Windows (Tauri 2 + React + TypeScript + Vite)
-apps/desktop/src-tauri  Lado Rust do programa (cofre do Windows, API da Shopee, abrir link encurtado)
+apps/desktop/src-tauri  Lado Rust do programa (cofre do Windows, API da Shopee, abrir link encurtado, salvar arte)
 apps/redirecionador   Cloudflare Worker dos links curtos (clique + redirecionamento)
 packages/contratos    Tipos compartilhados (lojas, canais)
-packages/nucleo       Regras puras e testadas (ler link, reconhecer loja, código do link curto, preço)
+packages/nucleo       Regras puras e testadas (ler link, reconhecer loja, código do link curto, preço, textos)
 packages/lojas        Um adaptador por loja: limpar link, dados de afiliado, montar o seu link
+packages/arte         Moldes da arte (story e feed), fontes e geração de SVG/PNG (Satori + resvg)
 supabase/migrations   Banco (tabelas, RLS, views)
 supabase/tests        Testes de isolamento e integridade
 docs/                 Arquitetura, decisões e instalação
 ```
 
-Os pacotes `canais` e `arte` são criados nas etapas em que passam a ter código.
+O pacote `canais` é criado na etapa em que passa a ter código.
 
 ## Comandos
 

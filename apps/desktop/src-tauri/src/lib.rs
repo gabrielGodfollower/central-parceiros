@@ -1,5 +1,8 @@
 use serde::Serialize;
+use std::path::{Path, PathBuf};
+use tauri::Manager;
 
+pub mod arte;
 pub mod cofre;
 pub mod lojas;
 
@@ -101,6 +104,88 @@ async fn abrir_link_encurtado(url: String) -> Result<String, String> {
         .map_err(|e| e.to_string())?
 }
 
+/// Pasta das artes: Imagens\Vitrine Studio (ou Documentos, se o Windows não tiver a pasta Imagens).
+fn pasta_das_artes(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    let base = app
+        .path()
+        .picture_dir()
+        .or_else(|_| app.path().document_dir())
+        .map_err(|_| "Não achei a pasta Imagens deste computador.".to_string())?;
+    Ok(base.join(arte::PASTA))
+}
+
+#[derive(Debug, Serialize)]
+struct ArteSalva {
+    caminho: String,
+    arquivo: String,
+}
+
+/// Grava a arte em PNG. O PNG chega cru (sem virar JSON) e o nome vem no cabeçalho "nome".
+#[tauri::command]
+fn salvar_arte(
+    app: tauri::AppHandle,
+    request: tauri::ipc::Request<'_>,
+) -> Result<ArteSalva, String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("A arte não chegou como PNG.".into());
+    };
+    let nome = request
+        .headers()
+        .get("nome")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default();
+    let caminho = arte::salvar(&pasta_das_artes(&app)?, nome, bytes)?;
+    let arquivo = caminho
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    Ok(ArteSalva {
+        caminho: caminho.display().to_string(),
+        arquivo,
+    })
+}
+
+/// Abre o Explorador com a arte selecionada. Só aceita arquivos da pasta das artes.
+#[tauri::command]
+fn mostrar_arte(app: tauri::AppHandle, arquivo: String) -> Result<(), String> {
+    if !arte::arquivo_valido(&arquivo) {
+        return Err("Nome de arquivo inválido.".into());
+    }
+    let caminho = pasta_das_artes(&app)?.join(&arquivo);
+    if !caminho.is_file() {
+        return Err("A arte não está mais na pasta.".into());
+    }
+    mostrar_na_pasta(&caminho)
+}
+
+#[cfg(windows)]
+fn mostrar_na_pasta(caminho: &Path) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    // O Explorador só entende o caminho entre aspas logo depois de "/select," (caminho do Windows não tem aspas).
+    std::process::Command::new("explorer")
+        .raw_arg(format!("/select,\"{}\"", caminho.display()))
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("Não consegui abrir a pasta: {e}"))
+}
+
+#[cfg(not(windows))]
+fn mostrar_na_pasta(caminho: &Path) -> Result<(), String> {
+    let (programa, alvo) = if cfg!(target_os = "macos") {
+        ("open", caminho)
+    } else {
+        ("xdg-open", caminho.parent().unwrap_or(caminho))
+    };
+    let mut cmd = std::process::Command::new(programa);
+    if cfg!(target_os = "macos") {
+        cmd.arg("-R");
+    }
+    cmd.arg(alvo)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("Não consegui abrir a pasta: {e}"))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -113,7 +198,9 @@ pub fn run() {
             segredo_loja_existe,
             segredo_loja_apagar,
             shopee_link_curto,
-            abrir_link_encurtado
+            abrir_link_encurtado,
+            salvar_arte,
+            mostrar_arte
         ])
         .run(tauri::generate_context!())
         .expect("erro ao abrir o Central Parceiros");

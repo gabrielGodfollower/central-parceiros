@@ -17,11 +17,12 @@
         "height": 780,
         "minWidth": 900,
         "minHeight": 600,
-        "center": true
+        "center": true,
+        "dragDropEnabled": false
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost https://upngmibhjpbkgdaquamr.supabase.co wss://upngmibhjpbkgdaquamr.supabase.co"
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost https://upngmibhjpbkgdaquamr.supabase.co wss://upngmibhjpbkgdaquamr.supabase.co"
     }
   },
   "bundle": {

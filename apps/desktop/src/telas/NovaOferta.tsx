@@ -1,7 +1,8 @@
+import type { DadosArte, Imagem } from '@central/arte';
 import { NOME_CANAL, NOME_LOJA, type CanalTipo } from '@central/contratos';
 import { ADAPTADORES, lojaConfigurada, type DadosPorLoja } from '@central/lojas';
-import { formatarPreco, lerPreco } from '@central/nucleo';
-import { useEffect, useState } from 'react';
+import { LINK_PENDENTE, SELO_PUBLICIDADE, calcularOferta, lerPreco, nomeDeArquivo, textoTelegram, textoWhatsApp } from '@central/nucleo';
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { Cabecalho } from '../componentes/Cabecalho.tsx';
 import { LerLink } from '../componentes/LerLink.tsx';
 import type { Pagina } from '../componentes/navegacao.ts';
@@ -19,6 +20,24 @@ const ACAO: Record<CanalTipo, { principal: string; confirmar: string; tamanho: s
   telegram: { principal: 'Salvar arte em PNG', confirmar: 'Publicar no Telegram', tamanho: '1200 × 1000', formato: 'feed' },
 };
 
+type CanalTexto = 'whatsapp' | 'telegram';
+const TEXTO_DO_CANAL: Record<CanalTexto, typeof textoWhatsApp> = { whatsapp: textoWhatsApp, telegram: textoTelegram };
+
+type Aviso = { tipo: 'ok' | 'erro'; texto: string };
+type Salvo = { aba: CanalTipo; arquivo: string; caminho: string | null };
+
+/** Baixa o PNG pelo navegador (fora do programa, onde não dá para gravar na pasta Imagens). */
+function baixarArquivo(png: Uint8Array<ArrayBuffer>, arquivo: string) {
+  const url = URL.createObjectURL(new Blob([png], { type: 'image/png' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = arquivo;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 export function NovaOferta(props: {
   perfil: Perfil | undefined;
   servicos: Servicos;
@@ -35,6 +54,7 @@ export function NovaOferta(props: {
   const [lendo, setLendo] = useState(false);
   const [nome, setNome] = useState('');
   const [precoTexto, setPrecoTexto] = useState('');
+  const [precoAntesTexto, setPrecoAntesTexto] = useState('');
   const [cupom, setCupom] = useState('');
   const [comoEsta, setComoEsta] = useState(false);
   const [ofertaId, setOfertaId] = useState<string | null>(null);
@@ -42,6 +62,19 @@ export function NovaOferta(props: {
   const [gerando, setGerando] = useState(false);
   const [erroLink, setErroLink] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
+
+  const [imagem, setImagem] = useState<Imagem | null>(null);
+  const [lendoFoto, setLendoFoto] = useState(false);
+  const [erroFoto, setErroFoto] = useState<string | null>(null);
+  const [arrastando, setArrastando] = useState(false);
+  /** Texto do canal editado pela pessoa (sem edição, vale o texto automático). */
+  const [textos, setTextos] = useState<Partial<Record<CanalTexto, string>>>({});
+  const [textoCopiado, setTextoCopiado] = useState(false);
+  const [previa, setPrevia] = useState<{ formato: 'story' | 'feed'; url: string } | null>(null);
+  const [erroPrevia, setErroPrevia] = useState(false);
+  const [ocupado, setOcupado] = useState<'salvar' | 'copiar' | null>(null);
+  const [aviso, setAviso] = useState<Aviso | null>(null);
+  const [salvo, setSalvo] = useState<Salvo | null>(null);
 
   const [afiliados, setAfiliados] = useState<DadosPorLoja | null>(null);
   const [segredoShopee, setSegredoShopee] = useState(false);
@@ -64,9 +97,91 @@ export function NovaOferta(props: {
 
   const a = ACAO[aba];
   const story = aba === 'stories';
+  const canalTexto: CanalTexto | null = aba === 'whatsapp' || aba === 'telegram' ? aba : null;
   const preco = lerPreco(precoTexto);
+  const precoAntes = lerPreco(precoAntesTexto);
   const lido = leitura?.ok ? leitura : null;
   const gerado = gerados[aba];
+  const cabecalhoArte = `Ofertas da ${perfil?.apelido?.trim() || perfil?.nome || 'parceira'}`;
+
+  // Um cálculo só para arte, texto e selo: nunca discordam (desconto arredondado para baixo).
+  const calculo = useMemo(
+    () =>
+      lido && preco.ok && precoAntes.ok
+        ? calcularOferta({ nome: nome.trim() || 'Nome do produto', loja: lido.loja, preco: preco.valor, precoAnterior: precoAntes.valor, cupom: cupom || null })
+        : null,
+    // Depende do texto digitado: `preco` e `precoAntes` são objetos novos a cada desenho da tela.
+    [lido, nome, precoTexto, precoAntesTexto, cupom],
+  );
+
+  const dadosArte = useMemo<DadosArte | null>(
+    () => (calculo ? { formato: a.formato, modelo, cabecalho: cabecalhoArte, calculo, frase: a.formato === 'story' ? frase : null, imagem } : null),
+    [calculo, a.formato, modelo, cabecalhoArte, frase, imagem],
+  );
+
+  // Prévia: o mesmo SVG que vira PNG, redesenhado um instante depois da última tecla.
+  const urlAtual = useRef<string | null>(null);
+  useEffect(() => {
+    if (!dadosArte) return;
+    let vivo = true;
+    const espera = setTimeout(() => {
+      servicos.arte
+        .svg(dadosArte)
+        .then((svg) => {
+          if (!vivo) return;
+          const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+          if (urlAtual.current) URL.revokeObjectURL(urlAtual.current);
+          urlAtual.current = url;
+          setPrevia({ formato: dadosArte.formato, url });
+          setErroPrevia(false);
+        })
+        .catch(() => vivo && setErroPrevia(true));
+    }, 150);
+    return () => {
+      vivo = false;
+      clearTimeout(espera);
+    };
+  }, [dadosArte, servicos]);
+  useEffect(
+    () => () => {
+      if (urlAtual.current) URL.revokeObjectURL(urlAtual.current);
+    },
+    [],
+  );
+  // A arte mudou: o aviso de "salvo" ou "copiada" era da arte anterior.
+  useEffect(() => {
+    setSalvo(null);
+    setAviso(null);
+  }, [dadosArte]);
+
+  // Foto do produto: Ctrl+V em qualquer lugar da tela (menos texto colado dentro de um campo).
+  const usarFotoRef = useRef<(arquivo: Blob) => void>(() => undefined);
+  usarFotoRef.current = (arquivo: Blob) => {
+    setLendoFoto(true);
+    setErroFoto(null);
+    servicos.arte
+      .prepararFoto(arquivo)
+      .then(setImagem)
+      .catch((e: unknown) => setErroFoto(e instanceof Error ? e.message : 'Não consegui abrir essa imagem.'))
+      .finally(() => setLendoFoto(false));
+  };
+  useEffect(() => {
+    function colar(e: ClipboardEvent) {
+      const dados = e.clipboardData;
+      const arquivo = [...(dados?.files ?? [])].find((f) => f.type.startsWith('image/'));
+      if (!arquivo) return;
+      const alvo = e.target instanceof Element ? e.target : null;
+      if (alvo?.closest('input, textarea') && dados?.types.includes('text/plain')) return;
+      e.preventDefault();
+      usarFotoRef.current(arquivo);
+    }
+    document.addEventListener('paste', colar);
+    return () => document.removeEventListener('paste', colar);
+  }, []);
+
+  function temArquivo(e: DragEvent) {
+    return [...e.dataTransfer.types].includes('Files');
+  }
 
   function mudarLink(v: string) {
     props.aoMudarLink(v);
@@ -75,6 +190,12 @@ export function NovaOferta(props: {
     setGerados({});
     setComoEsta(false);
     setErroLink(null);
+    setImagem(null);
+    setErroFoto(null);
+    setTextos({});
+    setSalvo(null);
+    setAviso(null);
+    setPrevia(null);
   }
 
   /** Mudou o produto depois de gerar um link: o próximo link vai para uma oferta nova, com os dados novos. */
@@ -107,10 +228,11 @@ export function NovaOferta(props: {
       pendencia = { texto: 'A senha da API da Shopee não está guardada neste computador.', config: true };
     else if (!nome.trim()) pendencia = { texto: 'Escreva o nome do produto para gerar o link.' };
     else if (!preco.ok) pendencia = { texto: 'Confira o preço (ex.: 189,90).' };
+    else if (!precoAntes.ok) pendencia = { texto: 'Confira o preço antes (ex.: 299,00) ou deixe em branco.' };
   }
 
   async function gerar() {
-    if (!lido || !perfil || pendencia || !preco.ok) return;
+    if (!lido || !perfil || pendencia || !preco.ok || !precoAntes.ok) return;
     setGerando(true);
     setErroLink(null);
     setCopiado(false);
@@ -120,13 +242,23 @@ export function NovaOferta(props: {
           perfil,
           canal: aba,
           leitura: lido,
-          produto: { nome, preco: preco.valor, cupom: cupom || null },
+          produto: { nome, preco: preco.valor, precoAnterior: precoAntes.valor, cupom: cupom || null },
           dados: afiliados?.[lido.loja],
           comoEsta,
           ofertaId,
         },
         { banco: servicos.banco, ponte: servicos.ponte, aoCriarOferta: setOfertaId },
       );
+      // Texto já editado: troca o "(gere o link do canal)" ou o link antigo pelo novo.
+      if (canalTexto) {
+        const antigo = gerados[canalTexto]?.publico;
+        setTextos((t) => {
+          const atual = t[canalTexto];
+          if (atual === undefined) return t;
+          const trocado = atual.split(LINK_PENDENTE).join(novo.publico);
+          return { ...t, [canalTexto]: antigo ? trocado.split(antigo).join(novo.publico) : trocado };
+        });
+      }
       setGerados((g) => ({ ...g, [aba]: novo }));
     } catch (e) {
       setErroLink(e instanceof Error ? e.message : 'Não foi possível gerar o link.');
@@ -144,10 +276,100 @@ export function NovaOferta(props: {
     }
   }
 
-  const precoMostrado = preco.ok && preco.valor !== null ? formatarPreco(preco.valor) : null;
+  const textoAuto = canalTexto && calculo ? TEXTO_DO_CANAL[canalTexto](calculo, gerados[canalTexto]?.publico ?? null) : '';
+  const textoAtual = canalTexto ? (textos[canalTexto] ?? textoAuto) : '';
+  const textoEditado = canalTexto ? textos[canalTexto] !== undefined : false;
+
+  async function copiarTexto() {
+    try {
+      await navigator.clipboard.writeText(textoAtual);
+      setTextoCopiado(true);
+    } catch {
+      setAviso({ tipo: 'erro', texto: 'Não consegui copiar. Selecione o texto e use Ctrl+C.' });
+    }
+  }
+
+  // A arte só sai com nome e preço conferidos (a prévia aparece antes, para ir vendo).
+  const arteBloqueio = !lido
+    ? 'Leia o link do produto primeiro.'
+    : !nome.trim()
+      ? 'Escreva o nome do produto.'
+      : !dadosArte
+        ? 'Confira os preços.'
+        : null;
+
+  async function salvarArte() {
+    if (!dadosArte || arteBloqueio) return;
+    setOcupado('salvar');
+    setAviso(null);
+    setSalvo(null);
+    try {
+      const png = await servicos.arte.png(dadosArte);
+      const nomeArquivo = `${nomeDeArquivo(nome)}-${a.formato}`;
+      if (servicos.ponte.disponivel) {
+        const r = await servicos.ponte.salvarArte(nomeArquivo, png);
+        setSalvo({ aba, arquivo: r.arquivo, caminho: r.caminho });
+      } else {
+        baixarArquivo(png, `${nomeArquivo}.png`);
+        setSalvo({ aba, arquivo: `${nomeArquivo}.png`, caminho: null });
+      }
+    } catch (e) {
+      setAviso({ tipo: 'erro', texto: e instanceof Error ? e.message : 'Não consegui salvar a arte.' });
+    } finally {
+      setOcupado(null);
+    }
+  }
+
+  async function copiarArte() {
+    if (!dadosArte || arteBloqueio) return;
+    setOcupado('copiar');
+    setAviso(null);
+    try {
+      if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) throw new Error('sem suporte');
+      // A promessa vai direto para a área de transferência: o clique continua valendo enquanto o PNG sai.
+      const png = servicos.arte.png(dadosArte).then((b) => new Blob([b], { type: 'image/png' }));
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+      setAviso({ tipo: 'ok', texto: story ? 'Arte copiada.' : 'Arte copiada. No WhatsApp ou no Telegram, cole com Ctrl+V e depois cole o texto.' });
+    } catch {
+      setAviso({ tipo: 'erro', texto: `Não consegui copiar a arte. Use “${a.principal}” e anexe o arquivo.` });
+    } finally {
+      setOcupado(null);
+    }
+  }
+
+  function trocarAba(c: CanalTipo) {
+    setAba(c);
+    setErroLink(null);
+    setCopiado(false);
+    setTextoCopiado(false);
+    setAviso(null);
+  }
+
+  const urlPrevia = previa && previa.formato === a.formato ? previa.url : null;
+  const salvoAqui = salvo && ACAO[salvo.aba].formato === a.formato ? salvo : null;
+  const descricaoArte = calculo
+    ? `Arte ${story ? 'do story' : 'da publicação'}: ${calculo.nome}${calculo.linhaPreco ? `, ${calculo.linhaPreco}` : ''}${calculo.desconto ? `, ${calculo.desconto}% OFF` : ''}. ${SELO_PUBLICIDADE}.`
+    : '';
 
   return (
-    <div className="pilha">
+    <div
+      className={`pilha${arrastando ? ' arrastando' : ''}`}
+      onDragOver={(e) => {
+        if (!temArquivo(e)) return;
+        e.preventDefault();
+        setArrastando(true);
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target || !e.currentTarget.contains(e.relatedTarget as Node | null)) setArrastando(false);
+      }}
+      onDrop={(e) => {
+        if (!temArquivo(e)) return;
+        e.preventDefault();
+        setArrastando(false);
+        const arquivo = e.dataTransfer.files[0];
+        if (arquivo) usarFotoRef.current(arquivo);
+      }}
+    >
       <Cabecalho titulo="Nova oferta" />
       <LerLink valor={props.link} aoMudar={mudarLink} aoLer={() => void ler()} lendo={lendo} leitura={leitura}>
         {lido && (
@@ -164,6 +386,16 @@ export function NovaOferta(props: {
                 placeholder="189,90"
                 aria-invalid={!preco.ok}
                 onChange={(e) => mudarProduto(() => setPrecoTexto(e.target.value))}
+              />
+            </label>
+            <label className="campo-rotulo">
+              Preço antes
+              <input
+                value={precoAntesTexto}
+                inputMode="decimal"
+                placeholder="Opcional"
+                aria-invalid={!precoAntes.ok}
+                onChange={(e) => mudarProduto(() => setPrecoAntesTexto(e.target.value))}
               />
             </label>
             <label className="campo-rotulo">
@@ -185,11 +417,7 @@ export function NovaOferta(props: {
                 aria-selected={aba === c}
                 aria-controls="painel-canal"
                 className="aba"
-                onClick={() => {
-                  setAba(c);
-                  setErroLink(null);
-                  setCopiado(false);
-                }}
+                onClick={() => trocarAba(c)}
               >
                 {NOME_ABA[c]}
               </button>
@@ -197,19 +425,31 @@ export function NovaOferta(props: {
           </div>
           <div className="pilha" id="painel-canal" role="tabpanel" aria-labelledby={`aba-${aba}`}>
             <div className="resumo-produto">
-              <div className="miniatura" aria-hidden />
+              <div className="miniatura" aria-hidden>
+                {imagem && <img src={imagem.src} alt="" />}
+              </div>
               <div>
                 <small>Confira antes de postar</small>
                 <div className="nome-produto">{nome.trim() || 'Produto, preço e cupom'}</div>
                 <small>
                   {!lido
                     ? 'Aparecem aqui depois de ler o link.'
-                    : [precoMostrado && (cupom ? `${precoMostrado} com o cupom ${cupom}` : precoMostrado), NOME_LOJA[lido.loja]]
-                        .filter(Boolean)
-                        .join(' · ')}
+                    : [calculo?.linhaPreco, calculo?.desconto ? `${calculo.desconto}% OFF` : null, NOME_LOJA[lido.loja]].filter(Boolean).join(' · ')}
                 </small>
               </div>
             </div>
+            {lido && (
+              <FotoProduto
+                temFoto={!!imagem}
+                lendo={lendoFoto}
+                erro={erroFoto}
+                aoEscolher={(f) => usarFotoRef.current(f)}
+                aoRemover={() => {
+                  setImagem(null);
+                  setErroFoto(null);
+                }}
+              />
+            )}
             <hr className="divisoria" />
             <BlocoLink
               aba={aba}
@@ -229,15 +469,47 @@ export function NovaOferta(props: {
               abrirConfiguracoes={() => props.irPara('configuracoes')}
             />
             <hr className="divisoria" />
-            <label className="campo-rotulo">
-              {story ? 'Sua frase (opcional)' : 'Texto da publicação'}
-              <textarea
-                maxLength={story ? 120 : 1000}
-                placeholder={story ? 'Escreva com a sua voz' : 'O texto pronto aparece aqui'}
-                value={frase}
-                onChange={(e) => setFrase(e.target.value)}
-              />
-            </label>
+            {canalTexto ? (
+              <div className="pilha-compacta">
+                <label className="campo-rotulo">
+                  Texto do {NOME_ABA[canalTexto]}
+                  <textarea
+                    className="texto-canal"
+                    rows={9}
+                    maxLength={2000}
+                    disabled={!calculo}
+                    placeholder="O texto pronto aparece aqui depois de ler o produto."
+                    value={textoAtual}
+                    onChange={(e) => {
+                      setTextos((t) => ({ ...t, [canalTexto]: e.target.value }));
+                      setTextoCopiado(false);
+                    }}
+                  />
+                </label>
+                <div className="linha linha-texto">
+                  <small>
+                    {canalTexto === 'whatsapp' ? '*negrito*, ~riscado~ e _itálico_ são do próprio WhatsApp.' : 'Preço, cupom e selo saem da mesma conta da arte.'}
+                  </small>
+                  {textoEditado && (
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => {
+                        setTextos((t) => ({ ...t, [canalTexto]: undefined }));
+                        setTextoCopiado(false);
+                      }}
+                    >
+                      Voltar ao texto automático
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <label className="campo-rotulo">
+                Sua frase (opcional)
+                <textarea maxLength={120} placeholder="Escreva com a sua voz: vai na arte, embaixo do nome" value={frase} onChange={(e) => setFrase(e.target.value)} />
+              </label>
+            )}
             <div className="linha">
               <span>Modelo</span>
               <div className="segmentado">
@@ -251,15 +523,63 @@ export function NovaOferta(props: {
             </div>
             <hr className="divisoria" />
             <div className="acoes">
-              <button type="button" disabled title="A arte é gerada na Etapa 6">
-                {a.principal}
+              <button
+                type="button"
+                className={gerado ? 'principal' : undefined}
+                disabled={!!arteBloqueio || !!ocupado}
+                title={arteBloqueio ?? undefined}
+                onClick={() => void salvarArte()}
+              >
+                {ocupado === 'salvar' ? 'Salvando…' : a.principal}
               </button>
-              {!story && (
-                <button type="button" disabled title="O texto é montado na Etapa 6">
-                  Copiar texto
+              <button type="button" disabled={!!arteBloqueio || !!ocupado} title={arteBloqueio ?? undefined} onClick={() => void copiarArte()}>
+                {ocupado === 'copiar' ? 'Copiando…' : 'Copiar arte'}
+              </button>
+              {canalTexto && (
+                <button
+                  type="button"
+                  disabled={!gerados[canalTexto] || !textoAtual.trim()}
+                  title={gerados[canalTexto] ? undefined : `Gere o link do ${NOME_ABA[canalTexto]} antes: o texto leva o link.`}
+                  onClick={() => void copiarTexto()}
+                >
+                  {textoCopiado ? 'Texto copiado' : 'Copiar texto'}
                 </button>
               )}
             </div>
+            {canalTexto && lido && !gerados[canalTexto] && <small>Gere o link do {NOME_ABA[canalTexto]} para copiar o texto com o link.</small>}
+            {salvoAqui && (
+              <div className="resultado ok salvo" role="status">
+                <span>
+                  {salvoAqui.caminho ? (
+                    <>
+                      Salvo em Imagens › Vitrine Studio › <strong>{salvoAqui.arquivo}</strong>
+                    </>
+                  ) : (
+                    <>
+                      Baixado como <strong>{salvoAqui.arquivo}</strong>
+                    </>
+                  )}
+                </span>
+                {salvoAqui.caminho && (
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() =>
+                      void servicos.ponte.mostrarArte(salvoAqui.arquivo).catch((e: unknown) =>
+                        setAviso({ tipo: 'erro', texto: e instanceof Error ? e.message : 'Não consegui abrir a pasta.' }),
+                      )
+                    }
+                  >
+                    Mostrar na pasta
+                  </button>
+                )}
+              </div>
+            )}
+            {aviso && (
+              <p className={`resultado ${aviso.tipo}`} role={aviso.tipo === 'erro' ? 'alert' : 'status'}>
+                {aviso.texto}
+              </p>
+            )}
             <button type="button" className="link" disabled title="O registro de envio entra na Etapa 7">
               {a.confirmar}
             </button>
@@ -270,13 +590,63 @@ export function NovaOferta(props: {
             <strong>{story ? 'Prévia do story' : 'Prévia da arte'}</strong>
             <span className="apoio">{a.tamanho}</span>
           </div>
-          <div className={`moldura ${a.formato}`}>
-            {story && <span className="area-adesivo">Área livre para o adesivo do link</span>}
-            <span className="moldura-texto">A arte aparece aqui depois de ler o produto.</span>
-            <span className="selo-publicidade">Publicidade · link de afiliada</span>
+          <div className={`moldura ${a.formato}${urlPrevia ? ' com-arte' : ''}`}>
+            {urlPrevia ? (
+              <img src={urlPrevia} alt={descricaoArte} />
+            ) : (
+              <>
+                {story && <span className="area-adesivo">Área livre para o adesivo do link</span>}
+                <span className="moldura-texto">
+                  {!lido ? 'A arte aparece aqui depois de ler o produto.' : !calculo ? 'Confira os preços para desenhar a arte.' : 'Desenhando a arte…'}
+                </span>
+                <span className="selo-publicidade">{SELO_PUBLICIDADE}</span>
+              </>
+            )}
           </div>
+          {urlPrevia && story && <small className="apoio">O espaço vazio entre o cupom e o rodapé fica para o adesivo do link.</small>}
+          {erroPrevia && (
+            <small className="resultado erro" role="alert">
+              Não consegui desenhar a prévia. Tente mudar algum campo ou reabrir o programa.
+            </small>
+          )}
         </section>
       </div>
+    </div>
+  );
+}
+
+function FotoProduto(props: { temFoto: boolean; lendo: boolean; erro: string | null; aoEscolher: (f: File) => void; aoRemover: () => void }) {
+  const entrada = useRef<HTMLInputElement>(null);
+  return (
+    <div className="foto-produto">
+      <div className="linha-foto">
+        <button type="button" disabled={props.lendo} onClick={() => entrada.current?.click()}>
+          {props.lendo ? 'Abrindo foto…' : props.temFoto ? 'Trocar foto' : 'Escolher foto'}
+        </button>
+        {props.temFoto && (
+          <button type="button" className="link" onClick={props.aoRemover}>
+            Remover foto
+          </button>
+        )}
+      </div>
+      <small>Ou copie a foto na página da loja e cole aqui com Ctrl+V, ou arraste o arquivo para esta tela.</small>
+      <input
+        ref={entrada}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp"
+        hidden
+        aria-label="Foto do produto"
+        onChange={(e) => {
+          const arquivo = e.target.files?.[0];
+          if (arquivo) props.aoEscolher(arquivo);
+          e.target.value = '';
+        }}
+      />
+      {props.erro && (
+        <small className="resultado erro" role="alert">
+          {props.erro}
+        </small>
+      )}
     </div>
   );
 }
