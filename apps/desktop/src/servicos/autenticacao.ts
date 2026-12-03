@@ -9,9 +9,17 @@ export interface Usuario {
   email: string;
 }
 
+/** Perfil (influencer) que a pessoa pode operar. */
+export interface Perfil {
+  id: string;
+  nome: string;
+  apelido: string | null;
+  organizacaoId: string;
+}
+
 /** O que a pessoa logada pode ver: perfis liberados para ela (vazio = conta ainda sem vínculo). */
 export interface Acesso {
-  perfis: { id: string; nome: string; apelido: string | null }[];
+  perfis: Perfil[];
 }
 
 export interface Autenticacao {
@@ -54,8 +62,10 @@ export const autenticacaoSupabase: Autenticacao = {
     await clienteSupabase().auth.signOut();
   },
   async carregarAcesso() {
-    const { data, error } = await clienteSupabase().from('perfis').select('id, nome, apelido').order('nome');
+    const { data, error } = await clienteSupabase().from('perfis').select('id, nome, apelido, organizacao_id').order('nome');
     if (error) throw error;
-    return { perfis: data ?? [] };
+    return {
+      perfis: (data ?? []).map((p) => ({ id: p.id, nome: p.nome, apelido: p.apelido, organizacaoId: p.organizacao_id })),
+    };
   },
 };

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { MenuLateral } from './componentes/MenuLateral.tsx';
 import { NOME_PAGINA, type Pagina } from './componentes/navegacao.ts';
+import { servicosReais, type Servicos } from './servicos/afiliados.ts';
 import { autenticacaoSupabase, type Acesso, type Autenticacao, type Usuario } from './servicos/autenticacao.ts';
 import { lerInfoPrograma, type InfoPrograma } from './servicos/programa.ts';
 import { Canais } from './telas/Canais.tsx';
@@ -22,13 +23,15 @@ function menuRecolhidoSalvo(): boolean {
   }
 }
 
-export function App({ auth = autenticacaoSupabase }: { auth?: Autenticacao }) {
+export function App({ auth = autenticacaoSupabase, servicos = servicosReais }: { auth?: Autenticacao; servicos?: Servicos }) {
   const [usuario, setUsuario] = useState<Usuario | null | undefined>(undefined); // undefined = conferindo
   const [acesso, setAcesso] = useState<Acesso | null>(null);
   const [pagina, setPagina] = useState<Pagina>('nova');
   const [recolhido, setRecolhido] = useState(menuRecolhidoSalvo);
   const [info, setInfo] = useState<InfoPrograma | null>(null);
   const [erroInfo, setErroInfo] = useState<string | null>(null);
+  // Link colado em Nova oferta: continua lá se a pessoa for a Configurações e voltar.
+  const [rascunhoLink, setRascunhoLink] = useState('');
 
   useEffect(() => {
     lerInfoPrograma()
@@ -100,12 +103,16 @@ export function App({ auth = autenticacaoSupabase }: { auth?: Autenticacao }) {
         )}
         <main className="principal-area" key={pagina}>
           {pagina === 'dashboard' && <Dashboard irParaNovaOferta={irParaNova} />}
-          {pagina === 'nova' && <NovaOferta />}
+          {pagina === 'nova' && (
+            <NovaOferta perfil={perfil} servicos={servicos} link={rascunhoLink} aoMudarLink={setRascunhoLink} irPara={setPagina} />
+          )}
           {pagina === 'ofertas' && <Ofertas irParaNovaOferta={irParaNova} />}
           {pagina === 'canais' && <Canais irParaNovaOferta={irParaNova} />}
           {pagina === 'publicacoes' && <Publicacoes />}
           {pagina === 'relatorios' && <Relatorios />}
-          {pagina === 'configuracoes' && <Configuracoes email={usuario.email} versao={versao} sair={sair} />}
+          {pagina === 'configuracoes' && (
+            <Configuracoes email={usuario.email} versao={versao} sair={sair} perfil={perfil} servicos={servicos} />
+          )}
         </main>
       </div>
     </div>

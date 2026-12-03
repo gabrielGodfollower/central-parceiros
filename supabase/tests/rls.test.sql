@@ -87,7 +87,7 @@ do $$ begin
   -- link redirecionado sem slug
   begin
     insert into public.links (organizacao_id, perfil_id, oferta_id, canal, modo, url_afiliada)
-    values ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-00000000000a', '40000000-0000-0000-0000-0000000000a1', 'telegram', 'redirecionado', 'https://x');
+    values ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-00000000000a', '40000000-0000-0000-0000-0000000000a1', 'telegram', 'redirecionado', 'https://s.shopee.com.br/sem-slug');
     raise exception 'FALHA integridade 4: link redirecionado sem slug';
   exception when check_violation then null; end;
   -- token no banco

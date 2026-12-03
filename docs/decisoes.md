@@ -39,3 +39,9 @@ Registro curto do que foi decidido e por quê. Mudança de stack só com nova en
 | 03/12/2026 | Programa sem números de demonstração: telas vazias explicam o que vai aparecer | Número inventado no dashboard confunde e pode virar argumento errado com a parceira. |
 | 03/12/2026 | Login por e-mail e senha (Supabase Auth) com sessão no Cofre do Windows, em pedaços de 1.000 caracteres | O Cofre aceita no máximo 2.560 bytes por credencial; a sessão do Supabase pode passar disso. Contas criadas pelo admin, cadastro aberto desligado. |
 | 03/12/2026 | Diálogo único (`<dialog>` nativo) com cores do tema | Corrige o modal preto com texto escuro da prévia e dá Esc, foco preso e volta do foco de graça. |
+| 03/12/2026 | Shopee pela API oficial chamada **do lado Rust**; senha da API no Cofre, por perfil, sem caminho de volta para a tela | A tela grava e pergunta se existe, mas não lê a senha. Os comandos `cofre_*` da tela só aceitam a sessão do login (`sb-...`). |
+| 03/12/2026 | Link curto `xxxxx-st/wa/tg`: 5 caracteres sorteados (sem i, l, o, 0, 1) + canal | Fácil de ler e conferir; o canal aparece no próprio link. Sorteio criptográfico, sem viés. |
+| 03/12/2026 | Banco só aceita link e oferta de loja atendida (regra no próprio banco) | O redirecionador é público: conta invadida não pode criar atalho para site de golpe. |
+| 03/12/2026 | "O link que colei já é o meu link de afiliado" | Usar o link do portal da loja enquanto a API não é liberada (Shopee pode levar dias). |
+| 03/12/2026 | Link encurtado aberto pelo programa só até achar a loja | Descobre o produto sem baixar a página da loja nem simular navegador. |
+| 03/12/2026 | Mudou nome, preço ou cupom depois de gerar um link: o próximo link vai para uma oferta nova | Os links já divulgados continuam ligados aos dados que estavam valendo quando foram gerados. |

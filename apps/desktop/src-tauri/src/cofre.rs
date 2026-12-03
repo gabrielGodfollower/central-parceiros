@@ -25,6 +25,12 @@ pub fn chave_valida(chave: &str) -> bool {
         && chave.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
 }
 
+/// Chaves que a tela pode ler e gravar direto (`cofre_*`): só as da sessão do Supabase (`sb-...`).
+/// A senha da API de loja fica em outra chave (`loja-...`) e nunca volta para a tela.
+pub fn chave_de_sessao(chave: &str) -> bool {
+    chave_valida(chave) && chave.starts_with("sb-")
+}
+
 fn nome_contagem(chave: &str) -> String {
     format!("{chave}#n")
 }
@@ -181,6 +187,14 @@ mod testes {
             assert!(ler(&c, chave).is_err());
         }
         assert!(chave_valida("sb-upngmibhjpbkgdaquamr-auth-token"));
+    }
+
+    #[test]
+    fn tela_so_mexe_na_sessao() {
+        assert!(chave_de_sessao("sb-upngmibhjpbkgdaquamr-auth-token"));
+        assert!(chave_de_sessao("sb-upngmibhjpbkgdaquamr-auth-token-code-verifier"));
+        assert!(!chave_de_sessao("loja-shopee-0b7f3c2e-1a2b-4c3d-8e9f-001122334455"));
+        assert!(!chave_de_sessao("sb x"));
     }
 
     #[test]

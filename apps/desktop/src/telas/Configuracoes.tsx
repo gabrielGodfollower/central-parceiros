@@ -1,15 +1,25 @@
 import { useState } from 'react';
 import { Cabecalho } from '../componentes/Cabecalho.tsx';
 import { Dialogo } from '../componentes/Dialogo.tsx';
+import { LojasAfiliado } from '../componentes/LojasAfiliado.tsx';
 import { SeletorTema } from '../componentes/SeletorTema.tsx';
+import type { Servicos } from '../servicos/afiliados.ts';
+import type { Perfil } from '../servicos/autenticacao.ts';
 import { aplicarMovimentoReduzido, movimentoReduzidoSalvo } from '../servicos/movimento.ts';
 
-export function Configuracoes(props: { email: string; versao: string; sair: () => void }) {
+export function Configuracoes(props: {
+  email: string;
+  versao: string;
+  sair: () => void;
+  perfil: Perfil | undefined;
+  servicos: Servicos;
+}) {
   const [reduzido, setReduzido] = useState(movimentoReduzidoSalvo);
   const [confirmarSaida, setConfirmarSaida] = useState(false);
   return (
     <div className="pilha">
       <Cabecalho titulo="Configurações" />
+      <LojasAfiliado perfil={props.perfil} servicos={props.servicos} />
       <section className="painel lista">
         <h2>Aparência</h2>
         <div className="item-lista">
