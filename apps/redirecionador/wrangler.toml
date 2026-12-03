@@ -1,6 +1,22 @@
-# Redirecionador dos links curtos. Publicado na etapa 3.
-# Segredos (chave do Supabase do Worker) entram com `wrangler secret put`, nunca aqui.
+# Redirecionador dos links curtos (etapa 3). Como publicar: docs/publicar-redirecionador.md
+# Aqui só vai o que é público. O segredo do redirecionador entra com `wrangler secret put`, nunca aqui.
 name = "central-parceiros-links"
 main = "src/index.ts"
 compatibility_date = "2026-11-01"
 workers_dev = true
+
+# Cópia dos links + fila de cliques pendentes. O id é preenchido na primeira publicação.
+[[kv_namespaces]]
+binding = "LINKS"
+
+# Envia os cliques que ficaram na fila quando o Supabase não respondeu.
+[triggers]
+crons = ["*/10 * * * *"]
+
+[vars]
+SUPABASE_URL = "https://upngmibhjpbkgdaquamr.supabase.co"
+# Chave pública (publishable) do projeto: feita para ficar exposta. Sozinha não lê nada do banco.
+SUPABASE_CHAVE_PUBLICA = "sb_publishable_nEwp76MLePWe2ibyjeML7A_it1YxWVh"
+
+[observability]
+enabled = true

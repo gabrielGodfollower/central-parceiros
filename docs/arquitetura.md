@@ -86,9 +86,9 @@ Arte e texto: preço com o cupom na mesma frase ("R$ 189,90 com o cupom X"); pre
 - `cliques` — link, horário, ID único do evento (evita contar duas vezes), classificação (**acesso válido** ou **prévia automática** de Telegram/WhatsApp/robô), origem, país, tipo de aparelho; sem IP inteiro; retenção definida
 - Views (com `security_invoker = true`, respeitando a RLS): cliques por dia (no fuso do perfil), por oferta, por canal, top produtos. Links diretos aparecem como "sem medição própria".
 
-Segurança: login por e-mail no programa; RLS por organização **e** por perfil (`membro_perfil`), aplicada também às views. Teste de aceite: entrar como parceira A e conferir que nem a lista nem os totais incluem B. O Worker usa uma chave própria que só consegue ler links ativos e inserir cliques.
+Segurança: login por e-mail no programa; RLS por organização **e** por perfil (`membro_perfil`), aplicada também às views. Teste de aceite: entrar como parceira A e conferir que nem a lista nem os totais incluem B. O Worker usa a chave pública do Supabase + um segredo próprio e só consegue chamar `registrar_clique` (registra o clique e devolve o destino); sem chave administrativa.
 
-Resiliência do redirecionador: o Worker mantém uma cópia dos destinos ativos (Workers KV). Se o Supabase cair durante um story grande, o link continua levando à loja e o clique fica guardado para gravar depois.
+Resiliência do redirecionador: o Worker mantém uma cópia dos destinos (Workers KV). Se o Supabase cair durante um story grande, o link continua levando à loja e o clique fica numa fila no KV, enviada a cada 10 minutos quando o banco voltar. Publicação e detalhes: `docs/publicar-redirecionador.md`.
 
 ## 6. Estrutura das pastas
 

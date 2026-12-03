@@ -22,3 +22,16 @@ export const NOME_CANAL: Record<CanalTipo, string> = {
   whatsapp: 'WhatsApp',
   stories: 'Stories do Instagram',
 };
+
+/** Código do link curto (ex.: f7k2-st). Mesma regra do banco (check em public.links). */
+export const REGRA_SLUG = /^[a-z0-9][a-z0-9-]{2,40}$/;
+
+/** Códigos que o redirecionador usa como rota própria; nenhum link pode usar. */
+export const SLUGS_RESERVADOS = ['saude'] as const;
+
+/** Classificação do clique (enum public.tipo_clique). Só "valido" entra nos totais do dashboard. */
+export const TIPOS_CLIQUE = ['valido', 'previa', 'robo'] as const;
+export type TipoClique = (typeof TIPOS_CLIQUE)[number];
+
+export const APARELHOS = ['celular', 'computador', 'tablet'] as const;
+export type Aparelho = (typeof APARELHOS)[number];
