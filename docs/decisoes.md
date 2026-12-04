@@ -70,3 +70,6 @@ Registro curto do que foi decidido e por quê. Mudança de stack só com nova en
 | 04/12/2026 | Texto do Telegram vai como legenda da foto, sem formatação (`parse_mode`) e com limite de 1.024 caracteres conferido antes | Uma mensagem só por oferta; sem risco de o Telegram recusar por marcação quebrada. |
 | 04/12/2026 | Queda de rede depois de mandar vira "Envio incerto", não "Falhou" | Evita publicar duas vezes sem conferir o canal. |
 | 04/12/2026 | Publicar pelo bot pede confirmação e não repete com o mesmo link | Sai na hora para todo mundo; cada post tem o próprio link curto para os cliques. |
+| 04/12/2026 | Shein entra como loja, com o link colado do painel dela dentro do link curto | Ela já tem conta na Shein e o público é de moda. A Shein não tem API nem código para pôr num link comum: só o painel gera link que dá comissão. O link curto só redireciona, então os parâmetros dela chegam intactos. |
+| 04/12/2026 | `shein.top` não é aberto pelo programa como os outros encurtadores | É o link de afiliado dela: abrir pelo programa pode contar como clique na Shein, e o endereço final não muda nada no link gerado. |
+| 04/12/2026 | Link da Shein que parece o comum do site só gera aviso, não bloqueia | Não há lista oficial dos formatos do painel; bloquear um formato desconhecido travaria o trabalho dela. |

@@ -2,7 +2,7 @@
 // e os pacotes. Só tipos e constantes: nada aqui faz rede nem lê arquivo.
 
 /** Lojas atendidas no MVP. Loja nova entra aqui e ganha um adaptador em packages/lojas. */
-export const LOJAS = ['shopee', 'amazon', 'mercadolivre', 'magalu'] as const;
+export const LOJAS = ['shopee', 'amazon', 'mercadolivre', 'magalu', 'shein'] as const;
 export type LojaId = (typeof LOJAS)[number];
 
 /** Canais de divulgação do MVP (decisão de 02/12/2026: sem Discord). */
@@ -15,6 +15,7 @@ export const NOME_LOJA: Record<LojaId, string> = {
   amazon: 'Amazon',
   mercadolivre: 'Mercado Livre',
   magalu: 'Magalu',
+  shein: 'Shein',
 };
 
 export const NOME_CANAL: Record<CanalTipo, string> = {

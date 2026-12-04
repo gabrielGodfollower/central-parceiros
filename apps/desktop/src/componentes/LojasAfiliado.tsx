@@ -7,6 +7,8 @@ import { Dialogo } from './Dialogo.tsx';
 
 /** Resumo do que está cadastrado (o valor principal; nunca a senha). */
 function resumo(loja: LojaId, dados: DadosLoja | undefined): string {
+  // Shein: nada para preencher, o link sai do painel da loja.
+  if (ADAPTADORES[loja].campos.length === 0) return `Nada para preencher. ${ADAPTADORES[loja].ondeAchar}`;
   if (!lojaConfigurada(loja, dados)) return 'Falta preencher';
   const principal = ADAPTADORES[loja].campos[0]!.chave;
   return `Pronta · ${dados?.[principal] ?? ''}`;
@@ -65,9 +67,11 @@ export function LojasAfiliado({ perfil, servicos }: { perfil: Perfil | undefined
                 </div>
                 <div className="acoes">
                   <span className={`etiqueta ${pronta ? 'ok' : ''}`}>{pronta ? 'Pronta' : 'Pendente'}</span>
-                  <button type="button" disabled={dados === null} onClick={() => setEditando(loja)} aria-label={`Editar ${NOME_LOJA[loja]}`}>
-                    Editar
-                  </button>
+                  {ADAPTADORES[loja].campos.length > 0 && (
+                    <button type="button" disabled={dados === null} onClick={() => setEditando(loja)} aria-label={`Editar ${NOME_LOJA[loja]}`}>
+                      Editar
+                    </button>
+                  )}
                 </div>
               </div>
             );

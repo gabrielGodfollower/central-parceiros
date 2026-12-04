@@ -1,4 +1,5 @@
 import { NOME_LOJA, type LojaId } from '@central/contratos';
+import { ADAPTADORES, linkComoEsta } from '@central/lojas';
 import { detectarLoja, ehEncurtador, lerUrl } from '@central/nucleo';
 import { CheckCircle2, CircleAlert, LoaderCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -21,6 +22,8 @@ export function LerLink(props: {
   const loja: LojaId | null = lida?.ok ? detectarLoja(texto) : null;
   const podeLer = !!lida?.ok && (!!loja || ehEncurtador(texto)) && !props.lendo;
   const r = props.leitura;
+  // Shein: o link do painel vai como está (não há link limpo para mostrar).
+  const colado = r?.ok && ADAPTADORES[r.loja].soLinkColado ? linkComoEsta(r.colado, r.loja) : null;
 
   return (
     <section className="painel">
@@ -38,7 +41,7 @@ export function LerLink(props: {
           <input
             id="link-produto"
             type="url"
-            placeholder="Cole o link da Shopee, Amazon, Mercado Livre ou Magalu"
+            placeholder="Cole o link da Shopee, Amazon, Mercado Livre, Magalu ou Shein"
             spellCheck={false}
             value={texto}
             onChange={(e) => props.aoMudar(e.target.value)}
@@ -57,8 +60,8 @@ export function LerLink(props: {
             <p className="resultado ok" role="status">
               <CheckCircle2 size={15} aria-hidden />
               {NOME_LOJA[r.loja]}
-              {r.produto ? ` · produto ${r.produto}` : ' · código do produto não encontrado'}
-              {' · link limpo, sem afiliado de ninguém'}
+              {r.produto ? ` · produto ${r.produto}` : colado ? '' : ' · código do produto não encontrado'}
+              {colado ? ' · o link colado vai como está' : ' · link limpo, sem afiliado de ninguém'}
             </p>
           ) : (
             <p className="resultado erro" role="status">
@@ -74,7 +77,7 @@ export function LerLink(props: {
             </p>
           )
         )}
-        {r?.ok && <small className="url-limpa">{r.url.toString()}</small>}
+        {r?.ok && <small className="url-limpa">{colado ?? r.url.toString()}</small>}
       </form>
       {props.children}
     </section>

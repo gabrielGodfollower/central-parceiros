@@ -29,6 +29,9 @@ describe('detectarLoja', () => {
     ['https://meli.la/abc', 'mercadolivre'],
     ['https://www.magazineluiza.com.br/produto/p/123/', 'magalu'],
     ['https://www.magazinevoce.com.br/loja/produto/p/123/', 'magalu'],
+    ['https://br.shein.com/Vestido-p-12345678.html', 'shein'],
+    ['https://shein.top/abc123', 'shein'],
+    ['https://onelink.shein.com/7/4abcd', 'shein'],
   ])('%s → %s', (link, loja) => {
     expect(detectarLoja(link)).toBe(loja);
   });
@@ -36,6 +39,7 @@ describe('detectarLoja', () => {
   it('não confunde domínio parecido', () => {
     expect(detectarLoja('https://amazon.com.br.golpe.com/dp/1')).toBeNull();
     expect(detectarLoja('https://naoeshopee.com.br/x')).toBeNull();
+    expect(detectarLoja('https://naoeshein.top/x')).toBeNull();
   });
 
   it('devolve null para loja não atendida', () => {

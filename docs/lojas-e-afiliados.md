@@ -11,6 +11,7 @@ Quando vocês tiverem as contas, é só preencher **Configurações → Lojas e 
 | **Mercado Livre** | Etiqueta (`matt_word`) e ID da ferramenta (`matt_tool`) | Gere um link no portal de afiliados e abra o link longo: copie o que vem depois de `matt_word=` e `matt_tool=` | Link curto do redirecionador → produto com os seus `matt_word`/`matt_tool` |
 | **Magalu** | `promoter_id` e `partner_id` | Gere um link de produto no Parceiro Magalu e copie os dois valores | Link curto → produto no formato do portal, com os seus códigos |
 | **Shopee** | App ID da API + senha da API (Secret) | Portal de afiliados da Shopee → Open API. O acesso é pedido à Shopee e pode levar alguns dias | Link curto → link oficial `s.shopee.com.br/...` gerado pela API, com o canal e o código do link curto nos sub_ids (aparecem no relatório de conversões da Shopee) |
+| **Shein** | Nada | Não há o que cadastrar: o link de afiliado só sai do painel da Shein | Link curto → o link do painel dela (`shein.top/...`, `onelink.shein.com/...` ou `br.shein.com/...?url_from=...`), exatamente como foi colado |
 
 A senha da API da Shopee fica **só no Cofre do Windows** do computador onde foi digitada (Gerenciador de Credenciais,
 `com.centralparceiros.app` → `loja-shopee-<perfil>`). Ela não vai para o banco nem volta para a tela: quem fala com a
@@ -22,6 +23,20 @@ Gere o link no portal de afiliados da Shopee, cole na **Nova oferta**, clique em
 "O link que colei já é o meu link de afiliado". O programa usa o link como está, dentro do link curto (os cliques
 continuam contados por canal). Vale para qualquer loja.
 
+## Shein: o link vem do painel
+
+A Shein não tem API nem um código que dê para pôr num link comum: o link de afiliado só sai do painel oficial, e link
+copiado direto do site ou do app **não dá comissão**. Então, para cada produto:
+
+1. No painel de afiliado da Shein (`br.shein.com/affiliate`, já logada): **Ferramentas → Gerador de link** → cole o link do
+   produto → **Gerar link** → copie o link gerado.
+2. Na **Nova oferta**, cole esse link e clique em **Ler produto**.
+3. Gere o link de cada canal como nas outras lojas. O programa usa o link do painel como está, dentro do link curto: os cliques
+   continuam contados por canal, e o link curto só redireciona, sem mexer nos parâmetros dela.
+
+Se o link colado parecer o comum do site (`br.shein.com/...` sem `url_from`), o programa avisa antes e depois de gerar. É só
+um aviso: confira no painel. Vendas e comissão da Shein aparecem no relatório do painel dela.
+
 ## Link curto
 
 Cada link curto tem 5 letras/números sorteados e o canal: `k7m2p-st` (Stories), `-wa` (WhatsApp), `-tg` (Telegram).
@@ -32,7 +47,7 @@ Endereço atual: `https://central-parceiros-links.steep-hall-a84b.workers.dev/<c
 
 ## Segurança
 
-- O banco só aceita link e oferta que levem a uma loja atendida (Shopee, Amazon, Mercado Livre, Magalu e os
+- O banco só aceita link e oferta que levem a uma loja atendida (Shopee, Amazon, Mercado Livre, Magalu, Shein e os
   encurtadores oficiais delas). Mesmo com uma conta invadida, o redirecionador não vira atalho para site de golpe.
 - Link encurtado (`amzn.to`, `meli.la`, `s.shopee.com.br`...) é aberto pelo programa só até descobrir a loja: segue os
   redirecionamentos e para no primeiro endereço de loja, sem baixar a página.

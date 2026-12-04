@@ -9,6 +9,8 @@ export const DOMINIOS: Record<LojaId, readonly string[]> = {
   amazon: ['amazon.com.br', 'amzn.to', 'a.co'],
   mercadolivre: ['mercadolivre.com.br', 'mercadolivre.com', 'mercadolibre.com', 'meli.la'],
   magalu: ['magazineluiza.com.br', 'magazinevoce.com.br', 'magalu.com'],
+  // br.shein.com, onelink.shein.com (link do painel de afiliado) e shein.top (link curto do painel).
+  shein: ['shein.com', 'shein.top'],
 };
 
 /** Encurtadores oficiais: o link não diz qual é o produto; o programa abre (lado Rust) para descobrir. */
