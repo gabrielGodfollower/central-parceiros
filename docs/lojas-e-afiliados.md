@@ -1,5 +1,7 @@
 # Lojas e afiliados
 
+Regras de cada loja para quem opera as contas dela: `docs/regras-das-lojas.md`.
+
 Tudo já funciona sem conta de afiliado: o programa lê o link, limpa o afiliado de outra pessoa e mostra o que falta.
 Quando vocês tiverem as contas, é só preencher **Configurações → Lojas e afiliados** (por perfil). Nada de código.
 

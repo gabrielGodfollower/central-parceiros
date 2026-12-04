@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SELO_PUBLICIDADE, calcularOferta, nomeDeArquivo, textoTelegram, textoWhatsApp } from '../src/index.ts';
+import { DECLARACAO_AMAZON, REGRAS_LOJA, SELO_PUBLICIDADE, calcularOferta, nomeDeArquivo, textoTelegram, textoWhatsApp } from '../src/index.ts';
 
 const base = { nome: 'Fone  Bluetooth\nXT-500', loja: 'mercadolivre' as const, preco: 189.9, precoAnterior: 299, cupom: 'PARCEIRA10' };
 const sp = (s: string | null) => s?.replace(/ /g, ' ') ?? null;
@@ -85,5 +85,41 @@ describe('nomeDeArquivo', () => {
     expect(nomeDeArquivo('Fone Bluetooth "XT-500" — Promoção!')).toBe('fone-bluetooth-xt-500-promocao');
     expect(nomeDeArquivo('***')).toBe('oferta');
     expect(nomeDeArquivo('a'.repeat(80)).length).toBe(50);
+  });
+});
+
+describe('regras das lojas (Amazon)', () => {
+  const amazon = { ...base, loja: 'amazon' as const };
+
+  it('preço digitado, preço antes e selo não aparecem; entra "Veja o preço na Amazon"', () => {
+    const c = calcularOferta(amazon);
+    expect(c.preco).toBeNull();
+    expect(c.anterior).toBeNull();
+    expect(c.desconto).toBeNull();
+    expect(c.verPreco).toBe('Veja o preço na Amazon');
+    expect(c.linhaPreco).toBe('Veja o preço na Amazon e use o cupom PARCEIRA10');
+    expect(calcularOferta({ ...amazon, cupom: null }).linhaPreco).toBe('Veja o preço na Amazon');
+    expect(c.declaracao).toBe(DECLARACAO_AMAZON);
+  });
+
+  it('textos levam a declaração exata e nenhum preço', () => {
+    const tg = textoTelegram(calcularOferta(amazon), 'https://www.amazon.com.br/dp/B0X?tag=a-20');
+    const wa = textoWhatsApp(calcularOferta(amazon), 'https://www.amazon.com.br/dp/B0X?tag=a-20');
+    for (const t of [tg, wa]) {
+      expect(t).toContain('Como participante do Programa de Associados da Amazon, sou remunerado pelas compras qualificadas efetuadas');
+      expect(t).not.toMatch(/R\$/);
+      expect(t).not.toMatch(/OFF/);
+    }
+    expect(wa).toContain('Veja o preço na Amazon e use o cupom *PARCEIRA10*');
+  });
+
+  it('as outras lojas não mudam', () => {
+    for (const loja of ['shopee', 'mercadolivre', 'magalu', 'shein'] as const) {
+      const c = calcularOferta({ ...base, loja });
+      expect(REGRAS_LOJA[loja].mostraPreco).toBe(true);
+      expect(c.preco).not.toBeNull();
+      expect(c.verPreco).toBeNull();
+      expect(c.declaracao).toBeNull();
+    }
   });
 });
