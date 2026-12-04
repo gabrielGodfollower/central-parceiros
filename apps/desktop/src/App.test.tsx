@@ -634,7 +634,7 @@ describe('Nova oferta: arte e texto', () => {
     expect(painelCanal().getByText('R$ 189,90 com o cupom FONE10 · 36% OFF · Mercado Livre')).toBeTruthy();
   });
 
-  it('Amazon: preço normal, sem avisos de regra, e com a declaração no texto', async () => {
+  it('Amazon: preço normal, sem avisos de regra nem declaração', async () => {
     const servicos = servicosFalsos({ dados: { amazon: { tag: 'suatag-20' } } });
     await abrirLogado(undefined, servicos);
     await preencherProduto({ link: 'https://www.amazon.com.br/Fone/dp/B0TESTE123' });
@@ -644,7 +644,7 @@ describe('Nova oferta: arte e texto', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'WhatsApp' }));
     const texto = (painelCanal().getByLabelText('Texto do WhatsApp') as HTMLTextAreaElement).value;
     expect(texto).toContain('*R$ 189,90* com o cupom *FONE10*');
-    expect(texto).toContain('Como participante do Programa de Associados da Amazon, sou remunerado pelas compras qualificadas efetuadas');
+    expect(texto).not.toContain('Programa de Associados');
   });
 
   it('nenhuma loja mostra aviso de regra na tela', async () => {

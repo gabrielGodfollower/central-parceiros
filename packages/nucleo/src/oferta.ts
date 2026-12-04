@@ -34,8 +34,9 @@ export const DECLARACAO_AMAZON = 'Como participante do Programa de Associados da
 const SEM_REGRA: RegraLoja = { mostraPreco: true, verPreco: null, declaracao: null, fotoPropria: false, nomeNaArte: true, avisoCupom: null };
 
 export const REGRAS_LOJA: Record<LojaId, RegraLoja> = {
-  // Pit (04/12/2026): preço e foto normais na Amazon, como as outras lojas ("todo mundo usa"); só a declaração fica.
-  amazon: { ...SEM_REGRA, declaracao: DECLARACAO_AMAZON },
+  // Pit (04/12/2026): "vamos trabalhar normal" em todas as lojas: sem restrição, aviso ou declaração.
+  // DECLARACAO_AMAZON fica exportada para voltar com uma linha se a Amazon pedir.
+  amazon: SEM_REGRA,
   mercadolivre: SEM_REGRA,
   // Pit (04/12/2026): sem avisos nem restrições na tela; o guia docs/regras-das-lojas.md segue como referência.
   shopee: SEM_REGRA,

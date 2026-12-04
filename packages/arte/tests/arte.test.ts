@@ -149,10 +149,10 @@ describe('arquivos que vão junto com o programa', () => {
 describe('regras da Amazon na arte', () => {
   const amazon = calcularOferta({ nome: 'Air fryer 4 litros antiaderente', loja: 'amazon', preco: 279.9, precoAnterior: 399.9, cupom: 'CASA10' });
 
-  it.each(['story', 'feed'] as const)('%s: com preço, selo e a declaração', (formato) => {
+  it.each(['story', 'feed'] as const)('%s: com preço e selo, sem declaração', (formato) => {
     const textos = textosDaArte(montarArte(dados({ formato, calculo: amazon })));
     expect(textos.join(' | ')).toContain('30% OFF');
-    expect(textos).toContain('Como participante do Programa de Associados da Amazon, sou remunerado pelas compras qualificadas efetuadas');
+    expect(textos.join(' ')).not.toContain('Programa de Associados');
     expect(textos).not.toContain('Veja o preço na Amazon');
   });
 
