@@ -23,12 +23,12 @@ describe('dados de exemplo', () => {
     }
   });
 
-  it('links curtos no formato de verdade; Amazon é link direto e não tem clique medido', () => {
+  it('links curtos no formato de verdade; Amazon e Mercado Livre são link direto e não têm clique medido', () => {
     const d = dadosDeExemplo(AGORA);
-    const amazon = new Set(d.ofertas.filter((o) => o.loja === 'amazon').map((o) => o.id));
-    expect(amazon.size).toBeGreaterThan(0);
+    const diretas = new Set(d.ofertas.filter((o) => o.loja === 'amazon' || o.loja === 'mercadolivre').map((o) => o.id));
+    expect(diretas.size).toBeGreaterThan(1);
     for (const l of d.links) {
-      if (amazon.has(l.ofertaId)) expect(l).toMatchObject({ modo: 'direto', slug: null });
+      if (diretas.has(l.ofertaId)) expect(l).toMatchObject({ modo: 'direto', slug: null });
       else expect(slugValido(l.slug ?? '')).toBe(true);
     }
     const diretos = new Set(d.links.filter((l) => l.modo === 'direto').map((l) => l.id));

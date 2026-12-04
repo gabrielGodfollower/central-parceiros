@@ -47,7 +47,7 @@ Nome provisório: **central-parceiros** (troca fácil depois).
 |---|---|---|
 | **Shopee** | API oficial de Afiliados (`generateShortLink` com sub_id por canal) | Mesma API (`productOfferV2`: nome, preço, imagem, comissão) |
 | **Amazon** | Link limpo `/dp/ASIN?tag=SUA-TAG` (uma tag por canal, se quiser) | API oficial da Amazon quando a conta tiver acesso; senão leitura da página |
-| **Mercado Livre** | Parâmetros `matt_word`/`matt_tool` da sua conta (já feito em `meuAfiliado.ts`) | Leitura da página / API pública de itens |
+| **Mercado Livre** | Parâmetros `matt_word`/`matt_tool` da sua conta (já feito em `meuAfiliado.ts`), link direto com etiqueta opcional por canal | Leitura da página / API pública de itens |
 | **Magalu** | promoter_id/partner_id do Divulgador (já feito em `meuAfiliado.ts`) | Leitura da página |
 | **Shein** | Link gerado no painel de afiliado da Shein, colado como está (sem API) | Digitados por ela |
 

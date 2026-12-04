@@ -1,4 +1,4 @@
-import { NOME_LOJA } from '@central/contratos';
+import { DA_LOJA, NOME_LOJA } from '@central/contratos';
 import { useMemo } from 'react';
 import { Cabecalho } from '../componentes/Cabecalho.tsx';
 import { EstadoVazio } from '../componentes/EstadoVazio.tsx';
@@ -50,7 +50,7 @@ export function Ofertas(props: { perfil: Perfil | undefined; servicos: Servicos;
                 </div>
                 <ChipsCanais canais={o.canais} />
                 <span className="numero-celula">
-                  {o.medicaoPropria ? numero(o.cliques) : <small className="apoio">No relatório da {NOME_LOJA[o.loja]}</small>}
+                  {o.medicaoPropria ? numero(o.cliques) : <small className="apoio">No relatório {DA_LOJA[o.loja]}</small>}
                 </span>
                 <small className="apoio">{o.ultimaPublicacao ? dataCurta(o.ultimaPublicacao) : 'Ainda não saiu'}</small>
               </div>

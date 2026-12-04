@@ -1,5 +1,5 @@
 import type { DadosArte, Imagem } from '@central/arte';
-import { NOME_CANAL, NOME_LOJA, type CanalTipo } from '@central/contratos';
+import { DA_LOJA, NOME_CANAL, NOME_LOJA, type CanalTipo } from '@central/contratos';
 import { ADAPTADORES, linkComoEsta, lojaConfigurada, type DadosPorLoja } from '@central/lojas';
 import { LINK_PENDENTE, SELO_PUBLICIDADE, calcularOferta, lerPreco, nomeDeArquivo, textoTelegram, textoWhatsApp } from '@central/nucleo';
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
@@ -273,7 +273,7 @@ export function NovaOferta(props: {
     if (!perfil) pendencia = { texto: 'Sua conta ainda não está ligada a nenhum perfil.' };
     else if (!usarColado && afiliados === null) pendencia = { texto: 'Carregando seus dados de afiliado…' };
     else if (!usarColado && !lojaConfigurada(loja, afiliados?.[loja]))
-      pendencia = { texto: `Faltam seus dados de afiliado da ${NOME_LOJA[loja]}.`, config: true };
+      pendencia = { texto: `Faltam seus dados de afiliado ${DA_LOJA[loja]}.`, config: true };
     else if (!usarColado && loja === 'shopee' && !servicos.ponte.disponivel)
       pendencia = { texto: 'A API da Shopee só funciona no programa instalado.' };
     else if (!usarColado && loja === 'shopee' && !segredoShopee)
@@ -1163,7 +1163,7 @@ function BlocoLink(props: {
     <div className="bloco-link">
       <div className="linha">
         <strong>Link do {nomeAba}</strong>
-        {lido && <span className="apoio">{direto ? 'Direto na Amazon' : 'Conta os cliques deste canal'}</span>}
+        {lido && <span className="apoio">{direto ? 'Vai direto para a loja' : 'Conta os cliques deste canal'}</span>}
       </div>
       {!lido ? (
         <small>Leia o link do produto para gerar o link deste canal.</small>
@@ -1184,7 +1184,7 @@ function BlocoLink(props: {
           </div>
           <small>
             {gerado.modo === 'direto'
-              ? 'A Amazon pede que o público veja que vai para a Amazon: este link é direto, e cliques e vendas aparecem no relatório da Amazon.'
+              ? `As regras ${DA_LOJA[lido.loja]} não deixam o link passar pelo link curto: este link é direto, e cliques e vendas de cada canal aparecem no relatório ${DA_LOJA[lido.loja]}.`
               : 'Cada link curto conta os cliques separados. Para outro post do mesmo produto, gere outro link.'}
           </small>
           {gerado.aviso && <small className="resultado aviso">{gerado.aviso}</small>}

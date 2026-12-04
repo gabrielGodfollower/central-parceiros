@@ -1,4 +1,5 @@
 import { NOME_LOJA } from '@central/contratos';
+import { textoLojasDiretas } from '@central/lojas';
 import { useMemo, useState } from 'react';
 import { Cabecalho } from '../componentes/Cabecalho.tsx';
 import { EstadoVazio } from '../componentes/EstadoVazio.tsx';
@@ -108,8 +109,8 @@ export function Dashboard(props: { perfil: Perfil | undefined; servicos: Servico
         </>
       )}
       <p className="nota">
-        Cliques são medidos pelos links curtos, sem contar as prévias automáticas do WhatsApp e do Telegram nem robôs. Links diretos da{' '}
-        {NOME_LOJA.amazon} não passam pelo contador: os números deles ficam no relatório da própria loja. Vendas e comissão vêm dos relatórios de
+        Cliques são medidos pelos links curtos, sem contar as prévias automáticas do WhatsApp e do Telegram nem robôs. Links diretos{' '}
+        {textoLojasDiretas()} não passam pelo contador: os números deles ficam no relatório da própria loja. Vendas e comissão vêm dos relatórios de
         cada loja.
       </p>
     </div>

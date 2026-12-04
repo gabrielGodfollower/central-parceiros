@@ -345,6 +345,12 @@ describe('Configurações', () => {
 
 const ML = 'https://produto.mercadolivre.com.br/MLB-123456789-fone-_JM?matt_word=outro&matt_tool=1#reco';
 const DADOS_ML: DadosPorLoja = { mercadolivre: { etiqueta: 'suaetiqueta', ferramenta: '12345678' } };
+const ML_AFILIADO = 'https://produto.mercadolivre.com.br/MLB-123456789-fone-_JM?matt_word=suaetiqueta&matt_tool=12345678';
+// Magalu passa pelo link curto (conta os cliques); o Mercado Livre vai direto.
+const MAGALU = 'https://www.magazinevoce.com.br/magazineoutro/fone-bluetooth/p/abc123de/el/fobt/?promoter_id=999&partner_id=1';
+const DADOS_MAGALU: DadosPorLoja = { magalu: { promoter: '1234567', partner: '3440' } };
+const MAGALU_AFILIADO =
+  'https://www.magazineluiza.com.br/fone-bluetooth/p/abc123de/el/fobt/?seller_id=magazineluiza&partner_id=3440&promoter_id=1234567&utm_source=divulgador&utm_medium=magalu&utm_campaign=1234567';
 
 async function lerLink(link: string) {
   fireEvent.change(screen.getByLabelText('Link do produto'), { target: { value: link } });
@@ -402,7 +408,7 @@ describe('Nova oferta: link do canal', () => {
   it('sem dados de afiliado avisa e leva a Configurações', async () => {
     await abrirLogado();
     await lerLink(ML);
-    expect(await painelCanal().findByText(/Faltam seus dados de afiliado da Mercado Livre/)).toBeTruthy();
+    expect(await painelCanal().findByText(/Faltam seus dados de afiliado do Mercado Livre/)).toBeTruthy();
     expect((painelCanal().getByRole('button', { name: 'Gerar link do Stories' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(painelCanal().getByRole('button', { name: 'Abrir Configurações' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Configurações' })).toBeTruthy();
@@ -422,11 +428,11 @@ describe('Nova oferta: link do canal', () => {
   });
 
   it('gera o link curto do Stories com o afiliado da pessoa e grava oferta e link', async () => {
-    const servicos = servicosFalsos({ dados: DADOS_ML });
+    const servicos = servicosFalsos({ dados: DADOS_MAGALU });
     const copiar = vi.fn(async () => {});
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: copiar }, configurable: true });
     await abrirLogado(undefined, servicos);
-    await lerLink(ML);
+    await lerLink(MAGALU);
     fireEvent.change(screen.getByLabelText('Nome do produto'), { target: { value: 'Fone Bluetooth' } });
     fireEvent.change(screen.getByLabelText('Preço'), { target: { value: '189,90' } });
     fireEvent.click(await painelCanal().findByRole('button', { name: 'Gerar link do Stories' }));
@@ -434,9 +440,9 @@ describe('Nova oferta: link do canal', () => {
     const campo = (await painelCanal().findByLabelText('Link do Stories')) as HTMLInputElement;
     expect(campo.value).toMatch(/^https:\/\/central-parceiros-links\.steep-hall-a84b\.workers\.dev\/[a-z2-9]{5}-st$/);
     expect(servicos.banco.criarOferta).toHaveBeenCalledWith(PERFIL, {
-      loja: 'mercadolivre',
+      loja: 'magalu',
       nome: 'Fone Bluetooth',
-      urlProduto: 'https://produto.mercadolivre.com.br/MLB-123456789-fone-_JM',
+      urlProduto: 'https://www.magazineluiza.com.br/fone-bluetooth/p/abc123de/el/fobt/?seller_id=magazineluiza',
       preco: 189.9,
       precoAnterior: null,
       cupom: null,
@@ -445,8 +451,8 @@ describe('Nova oferta: link do canal', () => {
       ofertaId: 'oferta-1',
       canal: 'stories',
       modo: 'redirecionado',
-      urlAfiliada: 'https://produto.mercadolivre.com.br/MLB-123456789-fone-_JM?matt_word=suaetiqueta&matt_tool=12345678',
-      idLoja: 'suaetiqueta',
+      urlAfiliada: MAGALU_AFILIADO,
+      idLoja: '1234567',
       slug: campo.value.split('/').pop(),
     });
 
@@ -455,10 +461,27 @@ describe('Nova oferta: link do canal', () => {
     expect(await painelCanal().findByRole('button', { name: 'Copiado' })).toBeTruthy();
   });
 
-  it('outro canal do mesmo produto reaproveita a oferta e ganha código próprio', async () => {
-    const servicos = servicosFalsos({ dados: DADOS_ML });
+  it('Mercado Livre é link direto com a etiqueta do canal, sem código curto', async () => {
+    const servicos = servicosFalsos({ dados: { mercadolivre: { ...DADOS_ML.mercadolivre!, etiqueta_whatsapp: 'suaetiquetawa' } } });
     await abrirLogado(undefined, servicos);
     await lerLink(ML);
+    fireEvent.change(screen.getByLabelText('Nome do produto'), { target: { value: 'Fone' } });
+    expect(await painelCanal().findByText('Vai direto para a loja')).toBeTruthy();
+    fireEvent.click(painelCanal().getByRole('button', { name: 'Gerar link do Stories' }));
+    expect(((await painelCanal().findByLabelText('Link do Stories')) as HTMLInputElement).value).toBe(ML_AFILIADO);
+    expect(painelCanal().getByText(/As regras do Mercado Livre não deixam o link passar pelo link curto/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'WhatsApp' }));
+    fireEvent.click(painelCanal().getByRole('button', { name: 'Gerar link do WhatsApp' }));
+    expect(((await painelCanal().findByLabelText('Link do WhatsApp')) as HTMLInputElement).value).toBe(
+      ML_AFILIADO.replace('suaetiqueta', 'suaetiquetawa'),
+    );
+    expect(servicos.banco.criarLink).toHaveBeenLastCalledWith(PERFIL, expect.objectContaining({ modo: 'direto', slug: null, idLoja: 'suaetiquetawa' }));
+  });
+
+  it('outro canal do mesmo produto reaproveita a oferta e ganha código próprio', async () => {
+    const servicos = servicosFalsos({ dados: DADOS_MAGALU });
+    await abrirLogado(undefined, servicos);
+    await lerLink(MAGALU);
     fireEvent.change(screen.getByLabelText('Nome do produto'), { target: { value: 'Fone' } });
     fireEvent.click(await painelCanal().findByRole('button', { name: 'Gerar link do Stories' }));
     await painelCanal().findByLabelText('Link do Stories');
@@ -487,7 +510,7 @@ describe('Nova oferta: link do canal', () => {
     await lerLink('https://www.amazon.com.br/Fone/dp/B0TESTE123/ref=x?tag=outro-20');
     fireEvent.change(screen.getByLabelText('Nome do produto'), { target: { value: 'Fone' } });
     fireEvent.click(screen.getByRole('tab', { name: 'Telegram' }));
-    expect(painelCanal().getByText('Direto na Amazon')).toBeTruthy();
+    expect(painelCanal().getByText('Vai direto para a loja')).toBeTruthy();
     fireEvent.click(await painelCanal().findByRole('button', { name: 'Gerar link do Telegram' }));
     const campo = (await painelCanal().findByLabelText('Link do Telegram')) as HTMLInputElement;
     expect(campo.value).toBe('https://www.amazon.com.br/dp/B0TESTE123?tag=suatagtg-20');
@@ -584,8 +607,8 @@ describe('Nova oferta: link do canal', () => {
 
 // ---------- Etapa 6: textos e artes ----------
 
-async function preencherProduto(op: { nome?: string; preco?: string; antes?: string; cupom?: string } = {}) {
-  await lerLink(ML);
+async function preencherProduto(op: { nome?: string; preco?: string; antes?: string; cupom?: string; link?: string } = {}) {
+  await lerLink(op.link ?? ML);
   fireEvent.change(screen.getByLabelText('Nome do produto'), { target: { value: op.nome ?? 'Fone Bluetooth' } });
   fireEvent.change(screen.getByLabelText('Preço'), { target: { value: op.preco ?? '189,90' } });
   fireEvent.change(screen.getByLabelText('Preço antes'), { target: { value: op.antes ?? '299' } });
@@ -593,6 +616,7 @@ async function preencherProduto(op: { nome?: string; preco?: string; antes?: str
 }
 
 const CALCULO = calcularOferta({ nome: 'Fone Bluetooth', loja: 'mercadolivre', preco: 189.9, precoAnterior: 299, cupom: 'FONE10' });
+const CALCULO_MAGALU = calcularOferta({ nome: 'Fone Bluetooth', loja: 'magalu', preco: 189.9, precoAnterior: 299, cupom: 'FONE10' });
 const ultimaArte = (servicos: ReturnType<typeof servicosFalsos>) => servicos.arte.svg.mock.lastCall![0];
 const IMAGEM_PNG = () => new File(['png'], 'foto.png', { type: 'image/png' });
 
@@ -649,7 +673,7 @@ describe('Nova oferta: arte e texto', () => {
 
     fireEvent.click(painelCanal().getByRole('button', { name: 'Gerar link do WhatsApp' }));
     const link = ((await painelCanal().findByLabelText('Link do WhatsApp')) as HTMLTextAreaElement).value;
-    expect(link).toMatch(/-wa$/);
+    expect(link).toBe(ML_AFILIADO);
     expect(texto.value).toBe(textoWhatsApp(CALCULO, link));
 
     fireEvent.click(painelCanal().getByRole('button', { name: 'Copiar texto' }));
@@ -659,11 +683,11 @@ describe('Nova oferta: arte e texto', () => {
   });
 
   it('texto editado continua editado, ganha o link novo e volta ao automático', async () => {
-    await abrirLogado(undefined, servicosFalsos({ dados: DADOS_ML }));
-    await preencherProduto();
+    await abrirLogado(undefined, servicosFalsos({ dados: DADOS_MAGALU }));
+    await preencherProduto({ link: MAGALU });
     fireEvent.click(screen.getByRole('tab', { name: 'Telegram' }));
     const texto = painelCanal().getByLabelText('Texto do Telegram') as HTMLTextAreaElement;
-    expect(texto.value).toBe(textoTelegram(CALCULO, null));
+    expect(texto.value).toBe(textoTelegram(CALCULO_MAGALU, null));
     expect(texto.value).toContain('(de R$ 299,00, 36% OFF)');
     fireEvent.change(texto, { target: { value: `Achei barato!\n👉 ${LINK_PENDENTE}` } });
 
@@ -677,7 +701,7 @@ describe('Nova oferta: arte e texto', () => {
     expect(texto.value).toBe(`Achei barato!\n👉 ${outro}`);
 
     fireEvent.click(painelCanal().getByRole('button', { name: 'Voltar ao texto automático' }));
-    expect(texto.value).toBe(textoTelegram(CALCULO, outro));
+    expect(texto.value).toBe(textoTelegram(CALCULO_MAGALU, outro));
   });
 
   it('no programa, salva o story na pasta Imagens e mostra na pasta', async () => {
@@ -954,7 +978,7 @@ describe('Nova oferta: marcar onde publicou', () => {
     expect(await painelCanal().findByText('Grupo 2, Grupo da família')).toBeTruthy();
     expect(servicos.banco.registrarPublicacoes).toHaveBeenCalledWith(
       PERFIL,
-      expect.objectContaining({ canal: 'whatsapp', linkId: 'link-1', destinoIds: ['g2', 'destino-5'], texto: expect.stringContaining('-wa') }),
+      expect.objectContaining({ canal: 'whatsapp', linkId: 'link-1', destinoIds: ['g2', 'destino-5'], texto: expect.stringContaining(ML_AFILIADO) }),
     );
   });
 

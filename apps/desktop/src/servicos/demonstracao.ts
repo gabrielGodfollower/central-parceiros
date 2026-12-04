@@ -4,7 +4,7 @@
 // Arte e "Salvar em PNG" são os de verdade (o arquivo é gravado no computador).
 
 import type { CanalTipo, LojaId } from '@central/contratos';
-import type { DadosLoja, DadosPorLoja } from '@central/lojas';
+import { ADAPTADORES, type DadosLoja, type DadosPorLoja } from '@central/lojas';
 import { gerarSlug } from '@central/nucleo';
 import type { Banco, Ponte, Servicos } from './afiliados.ts';
 import type { Arte } from './arte.ts';
@@ -84,8 +84,8 @@ export function dadosDeExemplo(agora: Date): DadosPerfil {
     const oferta: OfertaLinha = { id: id('oferta'), nome: ex.nome, loja: ex.loja, preco: ex.preco, precoAnterior: ex.antes, cupom: ex.cupom, criadoEm: quando(criada) };
     ofertas.push(oferta);
     for (const canal of ex.canais) {
-      // Amazon vai com link direto (regra da própria Amazon): sem link curto, sem clique medido.
-      const direto = ex.loja === 'amazon';
+      // Amazon e Mercado Livre vão com link direto (regra das lojas): sem link curto, sem clique medido.
+      const direto = ADAPTADORES[ex.loja].modo === 'direto';
       const link: LinkLinha = {
         id: id('link'),
         ofertaId: oferta.id,
