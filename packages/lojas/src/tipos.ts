@@ -47,4 +47,11 @@ export interface Adaptador {
   limpar(url: URL): URL;
   /** Link de afiliado da pessoa para um endereço já limpo. */
   montar(url: URL, ctx: ContextoMontagem): Montagem;
+  /**
+   * Shein: o link de afiliado só sai do painel da própria loja, então o programa não monta nada.
+   * Usa o link colado como está (dentro do link curto, que conta os cliques).
+   */
+  soLinkColado?: true;
+  /** Aviso quando o link colado não parece o de afiliado (ex.: link comum do site da Shein, que não dá comissão). */
+  avisoDoLinkColado?(url: URL): string | null;
 }

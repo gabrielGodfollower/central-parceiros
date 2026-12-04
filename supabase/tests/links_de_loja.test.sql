@@ -5,7 +5,9 @@ insert into public.organizacoes (id, nome) values ('10000000-0000-0000-0000-0000
 insert into public.perfis (id, organizacao_id, nome) values
   ('20000000-0000-0000-0000-000000000051', '10000000-0000-0000-0000-000000000051', 'Perfil L');
 insert into public.ofertas (id, organizacao_id, perfil_id, loja_id, nome, url_produto) values
-  ('40000000-0000-0000-0000-000000000051', '10000000-0000-0000-0000-000000000051', '20000000-0000-0000-0000-000000000051', 'mercadolivre', 'Fone', 'https://produto.mercadolivre.com.br/MLB-123456789-fone-_JM');
+  ('40000000-0000-0000-0000-000000000051', '10000000-0000-0000-0000-000000000051', '20000000-0000-0000-0000-000000000051', 'mercadolivre', 'Fone', 'https://produto.mercadolivre.com.br/MLB-123456789-fone-_JM'),
+  -- Shein: loja nova (migração de 04/12), o banco aceita a loja e o endereço do produto.
+  ('40000000-0000-0000-0000-000000000052', '10000000-0000-0000-0000-000000000051', '20000000-0000-0000-0000-000000000051', 'shein', 'Vestido', 'https://br.shein.com/Vestido-p-12345678.html');
 
 do $$
 declare
@@ -18,7 +20,10 @@ declare
     'https://meli.la/abc',
     'https://www.magazineluiza.com.br/fone/p/abc123/el/fone/?promoter_id=1',
     'https://www.MAGAZINEVOCE.com.br/loja/p/1/',
-    'https://magalu.com'
+    'https://magalu.com',
+    'https://shein.top/abc123',
+    'https://onelink.shein.com/7/4abcd1234',
+    'https://br.shein.com/Vestido-p-12345678.html?url_from=afiliada'
   ];
   ruins text[] := array[
     'https://golpe.com/shopee.com.br/x',
@@ -29,7 +34,10 @@ declare
     'javascript:alert(1)//shopee.com.br',
     'https://amazon.com/dp/B0TESTE123',
     'https://shopee.com.br:8443/x',
-    'https://shopee.com.br/' || repeat('a', 2000)
+    'https://shopee.com.br/' || repeat('a', 2000),
+    'https://shein.top.golpe.com/x',
+    'https://naoeshein.com/x',
+    'https://shein.com.br/x'
   ];
   u text;
   i int := 0;

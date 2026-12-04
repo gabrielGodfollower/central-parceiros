@@ -49,6 +49,7 @@ Nome provisório: **central-parceiros** (troca fácil depois).
 | **Amazon** | Link limpo `/dp/ASIN?tag=SUA-TAG` (uma tag por canal, se quiser) | API oficial da Amazon quando a conta tiver acesso; senão leitura da página |
 | **Mercado Livre** | Parâmetros `matt_word`/`matt_tool` da sua conta (já feito em `meuAfiliado.ts`) | Leitura da página / API pública de itens |
 | **Magalu** | promoter_id/partner_id do Divulgador (já feito em `meuAfiliado.ts`) | Leitura da página |
+| **Shein** | Link gerado no painel de afiliado da Shein, colado como está (sem API) | Digitados por ela |
 
 O código de limpeza e troca de link vem do PIT PROMOS (`lib/meuAfiliado.ts`, `lib/conferirPost.ts`, `lib/meusLinksApi.ts`) e do bot conversor (`lib/limpeza.js`), adaptado para um pacote sem dependências e com testes.
 
@@ -78,7 +79,7 @@ Arte e texto: preço com o cupom na mesma frase ("R$ 189,90 com o cupom X"); pre
 - `membro_perfil` — quais perfis cada membro pode ver/operar (vocês operam vários; cada parceira só os dela)
 - `perfis` — quem divulga dentro da organização (com fuso horário, para o "hoje" do dashboard)
 - `tags_afiliado` — tags/IDs de cada loja por perfil
-- `lojas` — Amazon, Shopee, ML, Magalu
+- `lojas` — Amazon, Shopee, ML, Magalu, Shein
 - `canais` — tipo (telegram/whatsapp/stories) por perfil; `destinos` — cada canal/grupo concreto ("WhatsApp · Grupo 1"), **sem token**
 - `ofertas` — produto, preço, preço antigo, cupom, imagem, loja, perfil
 - `links` — oferta, perfil, canal de atribuição, URL afiliada emitida, modo **`direto`** (ex.: Amazon) ou **`redirecionado`**, identificador da loja (sub_id/tag) e `slug` opcional (único quando existe). A atribuição usada fica congelada: trocar a tag depois não reescreve o histórico.

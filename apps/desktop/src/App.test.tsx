@@ -512,6 +512,36 @@ describe('Nova oferta: link do canal', () => {
     );
   });
 
+  it('Shein: usa o link do painel dela dentro do link curto, sem nada em Configurações', async () => {
+    const servicos = servicosFalsos();
+    await abrirLogado(undefined, servicos);
+    await lerLink('https://shein.top/abc123');
+    expect(screen.getByText(/Shein · o link colado vai como está/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Nome do produto'), { target: { value: 'Vestido midi' } });
+    expect(await painelCanal().findByText(/Na Shein, o link de afiliado só sai do painel da loja/)).toBeTruthy();
+    expect(painelCanal().queryByLabelText(/já é o meu link de afiliado/)).toBeNull();
+    expect(painelCanal().queryByText(/não dá comissão/)).toBeNull();
+    fireEvent.click(painelCanal().getByRole('button', { name: 'Gerar link do Stories' }));
+    const campo = (await painelCanal().findByLabelText('Link do Stories')) as HTMLInputElement;
+    expect(campo.value).toMatch(/\/[a-z2-9]{5}-st$/);
+    expect(servicos.banco.criarOferta).toHaveBeenCalledWith(PERFIL, expect.objectContaining({ loja: 'shein', urlProduto: 'https://shein.top/abc123' }));
+    expect(servicos.banco.criarLink).toHaveBeenCalledWith(
+      PERFIL,
+      expect.objectContaining({ modo: 'redirecionado', urlAfiliada: 'https://shein.top/abc123', idLoja: null, slug: campo.value.split('/').pop() }),
+    );
+  });
+
+  it('Shein: link comum do site avisa que não dá comissão (antes e depois de gerar)', async () => {
+    const servicos = servicosFalsos();
+    await abrirLogado(undefined, servicos);
+    await lerLink('https://br.shein.com/Vestido-Midi-p-12345678.html');
+    fireEvent.change(screen.getByLabelText('Nome do produto'), { target: { value: 'Vestido midi' } });
+    expect(await painelCanal().findByText(/parece o link comum do site da Shein/)).toBeTruthy();
+    fireEvent.click(painelCanal().getByRole('button', { name: 'Gerar link do Stories' }));
+    await painelCanal().findByLabelText('Link do Stories');
+    expect(painelCanal().getByText(/parece o link comum do site da Shein/)).toBeTruthy();
+  });
+
   it('erro do banco aparece em português e não mostra link', async () => {
     const servicos = servicosFalsos({ dados: DADOS_ML });
     servicos.banco.criarOferta.mockRejectedValueOnce(new Error('Sem conexão com o servidor. Confira a internet e tente de novo.'));
@@ -936,7 +966,7 @@ describe('Demonstração', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ver demonstração' }));
     await screen.findByRole('navigation', { name: 'Menu principal' });
     expect(screen.getByText(/dados de exemplo/).closest('[role="status"]')).toBeTruthy();
-    expect(screen.getByText('@ana')).toBeTruthy();
+    expect(await screen.findByText('@ana')).toBeTruthy();
 
     irPara('Dashboard');
     const resumo = await screen.findByRole('region', { name: 'Resumo' });
@@ -958,8 +988,11 @@ describe('Configurações: lojas e afiliados', () => {
     await abrirLogado();
     irPara('Configurações');
     const secao = within(await screen.findByRole('region', { name: /Lojas e afiliados/ }));
-    for (const loja of ['Shopee', 'Amazon', 'Mercado Livre', 'Magalu']) expect(secao.getByRole('heading', { name: loja })).toBeTruthy();
+    for (const loja of ['Shopee', 'Amazon', 'Mercado Livre', 'Magalu', 'Shein']) expect(secao.getByRole('heading', { name: loja })).toBeTruthy();
     await waitFor(() => expect(secao.getAllByText('Pendente')).toHaveLength(4));
+    // Shein: nada para preencher (o link sai do painel da loja), então já está pronta e não tem Editar.
+    expect(secao.getByText(/Nada para preencher\. Gere o link no painel de afiliado da Shein/)).toBeTruthy();
+    expect(secao.queryByRole('button', { name: 'Editar Shein' })).toBeNull();
   });
 
   it('salva a tag da Amazon conferida e mostra como pronta', async () => {

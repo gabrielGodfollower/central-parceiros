@@ -36,6 +36,7 @@ describe('link do adesivo', () => {
     ['https://s.shopee.com.br/abc', 'https://s.shopee.com.br/abc'],
     ['https://www.amazon.com.br/dp/B0?tag=x-20', 'https://www.amazon.com.br/dp/B0?tag=x-20'],
     ['https://meli.la/2xYz', 'https://meli.la/2xYz'],
+    ['https://shein.top/abc123', 'https://shein.top/abc123'],
   ])('aceita %s', (valor, esperado) => {
     expect(linkDoAdesivoSeguro(valor, origem)).toBe(esperado);
   });

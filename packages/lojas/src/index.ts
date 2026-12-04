@@ -1,11 +1,12 @@
 // Um adaptador por loja: o que a pessoa cadastra, como limpar o link e como pôr o afiliado dela.
 // Sem rede e sem segredo: a parte da Shopee que fala com a API fica no lado Rust do programa.
 
-import { LOJAS, type LojaId } from '@central/contratos';
+import { LOJAS, NOME_LOJA, type LojaId } from '@central/contratos';
 import { detectarLoja, ehEncurtador, lerUrl } from '@central/nucleo';
 import { amazon } from './amazon.ts';
 import { magalu } from './magalu.ts';
 import { mercadolivre } from './mercadolivre.ts';
+import { shein } from './shein.ts';
 import { shopee } from './shopee.ts';
 import type { Adaptador, ContextoMontagem, DadosLoja, Montagem } from './tipos.ts';
 
@@ -14,7 +15,11 @@ export { ehParametroDeAfiliado, limparParametros } from './limpar.ts';
 export { MAX_SUB_IDS, REGRA_APP_ID_SHOPEE, subIdsShopee } from './shopee.ts';
 export type { Adaptador, Campo, ContextoMontagem, DadosLoja, DadosPorLoja, ModoLink, Montagem } from './tipos.ts';
 
-export const ADAPTADORES: Record<LojaId, Adaptador> = { shopee, amazon, mercadolivre, magalu };
+export const ADAPTADORES: Record<LojaId, Adaptador> = { shopee, amazon, mercadolivre, magalu, shein };
+
+const NOMES = LOJAS.map((l) => NOME_LOJA[l]);
+/** "Shopee, Amazon, Mercado Livre, Magalu ou Shein" */
+const LISTA_LOJAS = `${NOMES.slice(0, -1).join(', ')} ou ${NOMES.at(-1)}`;
 
 export type LinkLido =
   | { ok: true; loja: LojaId; url: URL; produto: string | null }
@@ -33,7 +38,7 @@ export function lerLinkDeLoja(texto: string): LinkLido {
   }
   if (ehEncurtador(texto)) return { ok: false, motivo: 'encurtado', mensagem: 'Link encurtado: precisa abrir para saber o produto.' };
   const loja = detectarLoja(texto);
-  if (!loja) return { ok: false, motivo: 'loja', mensagem: 'Loja ainda não atendida. Use Shopee, Amazon, Mercado Livre ou Magalu.' };
+  if (!loja) return { ok: false, motivo: 'loja', mensagem: `Loja ainda não atendida. Use ${LISTA_LOJAS}.` };
   const adaptador = ADAPTADORES[loja];
   return { ok: true, loja, url: adaptador.limpar(lida.url), produto: adaptador.idDoProduto(lida.url) };
 }
@@ -62,8 +67,12 @@ export function normalizarDados(loja: LojaId, dados: DadosLoja): DadosLoja {
   return saida;
 }
 
-/** A loja tem tudo o que precisa no banco para gerar link (a senha da Shopee é conferida à parte, no Cofre). */
+/**
+ * A loja tem tudo o que precisa no banco para gerar link (a senha da Shopee é conferida à parte, no Cofre).
+ * Loja sem nada para preencher (Shein: link só do painel) está sempre pronta.
+ */
 export function lojaConfigurada(loja: LojaId, dados: DadosLoja | undefined): boolean {
+  if (ADAPTADORES[loja].campos.length === 0) return true;
   return !!dados && Object.keys(validarDados(loja, dados)).length === 0;
 }
 

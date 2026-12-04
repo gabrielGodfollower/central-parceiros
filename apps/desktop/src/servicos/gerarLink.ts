@@ -75,7 +75,10 @@ const TENTATIVAS = 3;
 
 export async function gerarLinkDoCanal(p: PedidoLink, d: Dependencias): Promise<LinkGerado> {
   const { loja, url } = p.leitura;
-  const modo = ADAPTADORES[loja].modo;
+  const adaptador = ADAPTADORES[loja];
+  const modo = adaptador.modo;
+  // Shein: o link de afiliado só sai do painel da loja, então é sempre o link colado.
+  const usarColado = p.comoEsta || !!adaptador.soLinkColado;
   const nome = p.produto.nome.trim();
   if (!nome) throw new Error('Escreva o nome do produto.');
   let ofertaId = p.ofertaId;
@@ -86,10 +89,11 @@ export async function gerarLinkDoCanal(p: PedidoLink, d: Dependencias): Promise<
     let idLoja: string | null = null;
     let aviso: string | undefined;
 
-    if (p.comoEsta) {
+    if (usarColado) {
       const proprio = linkComoEsta(p.leitura.colado, loja);
       if (!proprio) throw new Error('O link colado não é desta loja.');
       urlAfiliada = proprio;
+      aviso = adaptador.avisoDoLinkColado?.(new URL(proprio)) ?? undefined;
     } else {
       const m = montarLink(loja, url, { canal: p.canal, slug, dados: p.dados ?? {} });
       if (m.tipo === 'erro') throw new Error(m.mensagem);

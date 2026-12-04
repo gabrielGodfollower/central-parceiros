@@ -66,3 +66,6 @@ Registro curto do que foi decidido e por quê. Mudança de stack só com nova en
 | 03/12/2026 | Dia contado no horário de Brasília | Clique às 23h30 de Brasília é do dia certo, não do dia seguinte em UTC. |
 | 03/12/2026 | "Já publiquei" / "Marcar onde enviei" gravam `envio_confirmado` por destino, ligados ao link gerado | Cada grupo conta separado. O programa não envia nada para WhatsApp ou Telegram: é anotação de quem publicou. Bot oficial do Telegram fica para quando o canal existir. |
 | 03/12/2026 | Remover grupo ou canal só desativa | As publicações antigas continuam com o nome e o banco não perde a ligação. |
+| 04/12/2026 | Shein entra como loja, com o link colado do painel dela dentro do link curto | Ela já tem conta na Shein e o público é de moda. A Shein não tem API nem código para pôr num link comum: só o painel gera link que dá comissão. O link curto só redireciona, então os parâmetros dela chegam intactos. |
+| 04/12/2026 | `shein.top` não é aberto pelo programa como os outros encurtadores | É o link de afiliado dela: abrir pelo programa pode contar como clique na Shein, e o endereço final não muda nada no link gerado. |
+| 04/12/2026 | Link da Shein que parece o comum do site só gera aviso, não bloqueia | Não há lista oficial dos formatos do painel; bloquear um formato desconhecido travaria o trabalho dela. |

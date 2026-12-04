@@ -64,7 +64,7 @@ export function Relatorios(props: { perfil: Perfil | undefined; servicos: Servic
           <section className="painel">
             <h2>Vendas e comissão</h2>
             <EstadoVazio titulo="Informadas pelas lojas">
-              Vêm dos relatórios da Shopee, Amazon, Mercado Livre e Magalu, separadas dos cliques. Os links diretos da Amazon também são
+              Vêm dos relatórios da Shopee, Amazon, Mercado Livre, Magalu e Shein, separadas dos cliques. Os links diretos da Amazon também são
               contados só lá.
             </EstadoVazio>
           </section>

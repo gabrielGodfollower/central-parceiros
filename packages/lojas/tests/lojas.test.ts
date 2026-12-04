@@ -60,7 +60,11 @@ describe('lerLinkDeLoja', () => {
   it('explica texto que não é link e loja não atendida', () => {
     expect(lerLinkDeLoja('')).toMatchObject({ ok: false, motivo: 'vazio' });
     expect(lerLinkDeLoja('oi tudo bem')).toMatchObject({ ok: false, motivo: 'invalido' });
-    expect(lerLinkDeLoja('https://www.kabum.com.br/produto/1')).toMatchObject({ ok: false, motivo: 'loja' });
+    expect(lerLinkDeLoja('https://www.kabum.com.br/produto/1')).toMatchObject({
+      ok: false,
+      motivo: 'loja',
+      mensagem: 'Loja ainda não atendida. Use Shopee, Amazon, Mercado Livre, Magalu ou Shein.',
+    });
     expect(lerLinkDeLoja('https://amazon.com.br.golpe.com/dp/B0TESTE123')).toMatchObject({ ok: false, motivo: 'loja' });
   });
 });
@@ -170,5 +174,51 @@ describe('linkComoEsta', () => {
   it('recusa link de outra loja ou de fora', () => {
     expect(linkComoEsta('https://amzn.to/x', 'shopee')).toBeNull();
     expect(linkComoEsta('https://bit.ly/x', 'shopee')).toBeNull();
+  });
+});
+
+describe('Shein (link só do painel de afiliado)', () => {
+  it('reconhece o link do painel (shein.top, onelink) e o do site', () => {
+    expect(lido('https://shein.top/abc123')).toMatchObject({ loja: 'shein', produto: null });
+    expect(lido('https://onelink.shein.com/7/4abcd1234').loja).toBe('shein');
+    const site = lido('https://br.shein.com/Vestido-Midi-Canelado-p-12345678.html?src_identifier=x&url_from=afiliada&utm_source=y#comentarios');
+    expect(site).toMatchObject({ loja: 'shein', produto: '12345678' });
+    // A oferta guarda o produto sem o afiliado de ninguém.
+    expect(site.url.toString()).toBe('https://br.shein.com/Vestido-Midi-Canelado-p-12345678.html?src_identifier=x');
+    expect(lido('https://br.shein.com/Conjunto-p-87654321-cat-1727.html').produto).toBe('87654321');
+  });
+
+  it('link curto do painel não é aberto pelo programa (vai como está)', () => {
+    expect(lerLinkDeLoja('https://shein.top/abc123')).toMatchObject({ ok: true });
+    expect(lerLinkDeLoja('https://shein.com.golpe.com/x')).toMatchObject({ ok: false, motivo: 'loja' });
+  });
+
+  it('não monta link: explica que o link sai do painel', () => {
+    const { url } = lido('https://br.shein.com/Vestido-p-12345678.html');
+    expect(montarLink('shein', url, { canal: 'stories', slug: 'abcde-st', dados: {} })).toMatchObject({
+      tipo: 'erro',
+      mensagem: expect.stringMatching(/Ferramentas › Gerador de link/),
+    });
+    expect(ADAPTADORES.shein).toMatchObject({ soLinkColado: true, modo: 'redirecionado', usaSegredo: false, campos: [] });
+  });
+
+  it('está sempre pronta: não tem nada para preencher', () => {
+    expect(lojaConfigurada('shein', undefined)).toBe(true);
+    expect(validarDados('shein', { qualquer: 'x' })).toEqual({});
+    expect(normalizarDados('shein', { qualquer: 'x' })).toEqual({});
+  });
+
+  it('avisa quando o link colado parece o comum do site (sem comissão)', () => {
+    const aviso = (t: string) => ADAPTADORES.shein.avisoDoLinkColado!(new URL(t));
+    expect(aviso('https://shein.top/abc123')).toBeNull();
+    expect(aviso('https://onelink.shein.com/7/4abcd1234')).toBeNull();
+    expect(aviso('https://br.shein.com/Vestido-p-12345678.html?url_from=afiliada')).toBeNull();
+    expect(aviso('https://br.shein.com/Vestido-p-12345678.html')).toMatch(/não dá comissão/);
+    expect(aviso('https://m.shein.com/br/Vestido-p-12345678.html?src_module=x')).toMatch(/painel de afiliado/);
+  });
+
+  it('o link do painel vai como está, em https', () => {
+    expect(linkComoEsta('http://shein.top/abc123', 'shein')).toBe('https://shein.top/abc123');
+    expect(linkComoEsta('https://shein.top/abc123', 'amazon')).toBeNull();
   });
 });

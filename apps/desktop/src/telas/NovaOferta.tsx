@@ -1,6 +1,6 @@
 import type { DadosArte, Imagem } from '@central/arte';
 import { NOME_CANAL, NOME_LOJA, type CanalTipo } from '@central/contratos';
-import { ADAPTADORES, lojaConfigurada, type DadosPorLoja } from '@central/lojas';
+import { ADAPTADORES, linkComoEsta, lojaConfigurada, type DadosPorLoja } from '@central/lojas';
 import { LINK_PENDENTE, SELO_PUBLICIDADE, calcularOferta, lerPreco, nomeDeArquivo, textoTelegram, textoWhatsApp } from '@central/nucleo';
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { Cabecalho } from '../componentes/Cabecalho.tsx';
@@ -128,6 +128,8 @@ export function NovaOferta(props: {
   const preco = lerPreco(precoTexto);
   const precoAntes = lerPreco(precoAntesTexto);
   const lido = leitura?.ok ? leitura : null;
+  // Shein: o link de afiliado só sai do painel da loja, então vale sempre o link colado.
+  const usarColado = comoEsta || (!!lido && !!ADAPTADORES[lido.loja].soLinkColado);
   const gerado = gerados[aba];
   const cabecalhoArte = `Ofertas da ${perfil?.apelido?.trim() || perfil?.nome || 'parceira'}`;
 
@@ -248,12 +250,12 @@ export function NovaOferta(props: {
   if (lido) {
     const loja = lido.loja;
     if (!perfil) pendencia = { texto: 'Sua conta ainda não está ligada a nenhum perfil.' };
-    else if (!comoEsta && afiliados === null) pendencia = { texto: 'Carregando seus dados de afiliado…' };
-    else if (!comoEsta && !lojaConfigurada(loja, afiliados?.[loja]))
+    else if (!usarColado && afiliados === null) pendencia = { texto: 'Carregando seus dados de afiliado…' };
+    else if (!usarColado && !lojaConfigurada(loja, afiliados?.[loja]))
       pendencia = { texto: `Faltam seus dados de afiliado da ${NOME_LOJA[loja]}.`, config: true };
-    else if (!comoEsta && loja === 'shopee' && !servicos.ponte.disponivel)
+    else if (!usarColado && loja === 'shopee' && !servicos.ponte.disponivel)
       pendencia = { texto: 'A API da Shopee só funciona no programa instalado.' };
-    else if (!comoEsta && loja === 'shopee' && !segredoShopee)
+    else if (!usarColado && loja === 'shopee' && !segredoShopee)
       pendencia = { texto: 'A senha da API da Shopee não está guardada neste computador.', config: true };
     else if (!nome.trim()) pendencia = { texto: 'Escreva o nome do produto para gerar o link.' };
     else if (!preco.ok) pendencia = { texto: 'Confira o preço (ex.: 189,90).' };
@@ -273,7 +275,7 @@ export function NovaOferta(props: {
           leitura: lido,
           produto: { nome, preco: preco.valor, precoAnterior: precoAntes.valor, cupom: cupom || null },
           dados: afiliados?.[lido.loja],
-          comoEsta,
+          comoEsta: usarColado,
           ofertaId,
         },
         { banco: servicos.banco, ponte: servicos.ponte, aoCriarOferta: setOfertaId },
@@ -971,7 +973,11 @@ function BlocoLink(props: {
 }) {
   const nomeAba = NOME_ABA[props.aba];
   const { lido, gerado } = props;
-  const direto = lido ? ADAPTADORES[lido.loja].modo === 'direto' : false;
+  const adaptador = lido ? ADAPTADORES[lido.loja] : null;
+  const direto = adaptador?.modo === 'direto';
+  const soColado = !!adaptador?.soLinkColado;
+  const colado = lido && soColado ? linkComoEsta(lido.colado, lido.loja) : null;
+  const avisoColado = colado ? (adaptador?.avisoDoLinkColado?.(new URL(colado)) ?? null) : null;
 
   return (
     <div className="bloco-link">
@@ -1008,10 +1014,18 @@ function BlocoLink(props: {
         </>
       ) : (
         <>
-          <label className="marcar">
-            <input type="checkbox" checked={props.comoEsta} onChange={(e) => props.aoMudarComoEsta(e.target.checked)} />
-            O link que colei já é o meu link de afiliado (usar como está)
-          </label>
+          {soColado ? (
+            <small>
+              Na {NOME_LOJA[lido.loja]}, o link de afiliado só sai do painel da loja (Ferramentas › Gerador de link). O programa usa o link
+              colado como está, dentro do link curto que conta os cliques.
+            </small>
+          ) : (
+            <label className="marcar">
+              <input type="checkbox" checked={props.comoEsta} onChange={(e) => props.aoMudarComoEsta(e.target.checked)} />
+              O link que colei já é o meu link de afiliado (usar como está)
+            </label>
+          )}
+          {avisoColado && <small className="resultado aviso">{avisoColado}</small>}
           {props.pendencia && (
             <small className="resultado aviso">
               {props.pendencia.texto}{' '}

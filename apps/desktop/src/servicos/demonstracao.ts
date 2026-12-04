@@ -52,7 +52,7 @@ const EXEMPLOS: OfertaExemplo[] = [
   { nome: 'Smartwatch com GPS e monitor cardíaco', loja: 'mercadolivre', preco: 289, antes: 399, cupom: null, dias: 6, forca: 0.9, canais: ['stories', 'telegram'] },
   { nome: 'Protetor solar facial FPS 50', loja: 'magalu', preco: 49.9, antes: 69.9, cupom: 'SOL15', dias: 9, forca: 0.8, canais: ['stories', 'whatsapp', 'telegram'] },
   { nome: 'Garrafa térmica de inox 1 litro', loja: 'shopee', preco: 74.9, antes: null, cupom: null, dias: 13, forca: 0.6, canais: ['whatsapp', 'telegram'] },
-  { nome: 'Mochila para notebook impermeável', loja: 'mercadolivre', preco: 129.9, antes: 179.9, cupom: null, dias: 20, forca: 0.5, canais: ['stories', 'whatsapp'] },
+  { nome: 'Vestido midi canelado com fenda', loja: 'shein', preco: 79.9, antes: 119.9, cupom: null, dias: 20, forca: 0.5, canais: ['stories', 'whatsapp'] },
 ];
 
 /** Cliques médios no primeiro dia, por canal (o story é o canal principal da parceira). */
