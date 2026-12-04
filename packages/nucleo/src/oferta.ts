@@ -34,15 +34,11 @@ export const DECLARACAO_AMAZON = 'Como participante do Programa de Associados da
 const SEM_REGRA: RegraLoja = { mostraPreco: true, verPreco: null, declaracao: null, fotoPropria: false, nomeNaArte: true, avisoCupom: null };
 
 export const REGRAS_LOJA: Record<LojaId, RegraLoja> = {
-  amazon: { ...SEM_REGRA, mostraPreco: false, verPreco: 'Veja o preço na Amazon', declaracao: DECLARACAO_AMAZON, fotoPropria: true },
+  // Pit (04/12/2026): preço e foto normais na Amazon, como as outras lojas ("todo mundo usa"); só a declaração fica.
+  amazon: { ...SEM_REGRA, declaracao: DECLARACAO_AMAZON },
   mercadolivre: SEM_REGRA,
-  // Termos do Programa de Afiliados Shopee (09/09/2026): 2.3(a) sem nome/marca/logo da Shopee na mídia;
-  // 13.1.1 cupom nominal de outro afiliado é proibido.
-  shopee: {
-    ...SEM_REGRA,
-    nomeNaArte: false,
-    avisoCupom: 'Regra da Shopee: use só cupom da própria loja ou o cupom nominal dela. Cupom de outro afiliado é proibido.',
-  },
+  // Pit (04/12/2026): sem avisos nem restrições na tela; o guia docs/regras-das-lojas.md segue como referência.
+  shopee: SEM_REGRA,
   magalu: SEM_REGRA,
   shein: SEM_REGRA,
 };

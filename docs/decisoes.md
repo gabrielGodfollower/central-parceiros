@@ -76,3 +76,4 @@ Registro curto do que foi decidido e por quê. Mudança de stack só com nova en
 | 04/12/2026 | Link da Shein que parece o comum do site só gera aviso, não bloqueia | Não há lista oficial dos formatos do painel; bloquear um formato desconhecido travaria o trabalho dela. |
 | 04/12/2026 | Shopee com link **direto** (sem o link curto), código da publicação nos sub_ids | Termos da Shopee 2.2 e 4.4: link de afiliado sem alteração e visível. Pit escolheu no card. Cliques da Shopee ficam só no relatório da Shopee. |
 | 04/12/2026 | Modo demonstração tirado do login | O programa já está em uso de verdade; os dados de exemplo ficam só na prévia visual de desenvolvimento. |
+| 04/12/2026 | Sem restrições de regra na tela: Amazon com preço e foto, Shopee com nome na arte, sem avisos | Pit: "vamos fazer tudo com base no trabalho normal"; se der problema, conversam com a loja. Ficam: link direto (Amazon, ML, Shopee) e a declaração da Amazon. |

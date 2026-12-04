@@ -634,31 +634,22 @@ describe('Nova oferta: arte e texto', () => {
     expect(painelCanal().getByText('R$ 189,90 com o cupom FONE10 · 36% OFF · Mercado Livre')).toBeTruthy();
   });
 
-  it('Amazon: avisa a regra, tira preço e selo da arte e do texto e põe a declaração', async () => {
+  it('Amazon: preço normal, sem avisos de regra, e com a declaração no texto', async () => {
     const servicos = servicosFalsos({ dados: { amazon: { tag: 'suatag-20' } } });
     await abrirLogado(undefined, servicos);
     await preencherProduto({ link: 'https://www.amazon.com.br/Fone/dp/B0TESTE123' });
-    expect(screen.getByText(/Regra da Amazon: preço digitado não pode ir para a arte nem para o texto/)).toBeTruthy();
-    expect(painelCanal().getByText(/Regra da Amazon: não use foto copiada do site/)).toBeTruthy();
+    expect(screen.queryByText(/Regra da Amazon/)).toBeNull();
     const arte = await screen.findByRole('img', { name: /Fone Bluetooth/ });
-    expect(arte.getAttribute('alt')).not.toMatch(/R\$|OFF/);
-    await waitFor(() => expect(ultimaArte(servicos).calculo).toMatchObject({ preco: null, desconto: null, verPreco: 'Veja o preço na Amazon' }));
+    expect(arte.getAttribute('alt')).toContain('36% OFF');
     fireEvent.click(screen.getByRole('tab', { name: 'WhatsApp' }));
     const texto = (painelCanal().getByLabelText('Texto do WhatsApp') as HTMLTextAreaElement).value;
-    expect(texto).not.toMatch(/R\$/);
-    expect(texto).toContain('Veja o preço na Amazon e use o cupom *FONE10*');
+    expect(texto).toContain('*R$ 189,90* com o cupom *FONE10*');
     expect(texto).toContain('Como participante do Programa de Associados da Amazon, sou remunerado pelas compras qualificadas efetuadas');
   });
 
-  it('Shopee: avisa que cupom de outro afiliado é proibido', async () => {
+  it('nenhuma loja mostra aviso de regra na tela', async () => {
     await abrirLogado(undefined, servicosFalsos({ dados: { shopee: { app_id: '18300000000' } } }));
     await lerLink('https://shopee.com.br/Fone-i.123.456');
-    expect(await screen.findByText(/Cupom de outro afiliado é proibido/)).toBeTruthy();
-  });
-
-  it('nas outras lojas não aparece aviso de regra de preço', async () => {
-    await abrirLogado(undefined, servicosFalsos({ dados: DADOS_ML }));
-    await preencherProduto();
     expect(screen.queryByText(/Regra da/)).toBeNull();
   });
 
