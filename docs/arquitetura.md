@@ -125,7 +125,7 @@ Para crescer: loja nova = um arquivo em `packages/lojas`; canal novo = um arquiv
 4. Programa desktop (menu lateral, login, telas base)
 5. Sistema de afiliados (lojas, tags, links curtos por canal)
 6. Textos e artes (editáveis, feed e story)
-7. Envio (Telegram, WhatsApp copiar). Feito: marcar onde publicou (manual) e cadastro de grupos e canais. Falta: bot do Telegram.
+7. Envio (Telegram, WhatsApp copiar). Feito: marcar onde publicou (manual), cadastro de grupos e canais e publicação pelo bot oficial do Telegram (`docs/telegram.md`).
 8. Dashboard e relatórios. Feito, com modo demonstração (`docs/modo-demonstracao.md`).
 9. Testes completos
 10. Instalador Windows + atualização automática

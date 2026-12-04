@@ -8,7 +8,7 @@ import { Dialogo } from '../componentes/Dialogo.tsx';
 import { LerLink } from '../componentes/LerLink.tsx';
 import type { Pagina } from '../componentes/navegacao.ts';
 import { QrCode } from '../componentes/QrCode.tsx';
-import type { Servicos } from '../servicos/afiliados.ts';
+import type { EnvioRegistro, Servicos } from '../servicos/afiliados.ts';
 import type { Perfil } from '../servicos/autenticacao.ts';
 import type { StoryNoCelular } from '../servicos/celular.ts';
 import type { DestinoLinha } from '../servicos/painel.ts';
@@ -27,10 +27,12 @@ const ACAO: Record<CanalTipo, { principal: string; confirmar: string; tamanho: s
 type CanalTexto = 'whatsapp' | 'telegram';
 const TEXTO_DO_CANAL: Record<CanalTexto, typeof textoWhatsApp> = { whatsapp: textoWhatsApp, telegram: textoTelegram };
 
-type Aviso = { tipo: 'ok' | 'erro'; texto: string };
+type Aviso = { tipo: 'ok' | 'aviso' | 'erro'; texto: string };
 type Salvo = { aba: CanalTipo; arquivo: string; caminho: string | null };
 /** Publicação registrada com o link atual do canal (outro link gerado = outra publicação a marcar). */
-type Registro = { linkId: string; nomes: string[] };
+type Registro = { linkId: string; nomes: string[]; publicado?: boolean };
+/** Limite do Telegram para o texto que vai junto com a foto (contado como no JavaScript). */
+const MAX_LEGENDA_TELEGRAM = 1024;
 /** Nome do destino criado sozinho na primeira vez que a pessoa marca "Já publiquei no Instagram". */
 const DESTINO_STORIES = 'Stories do Instagram';
 /** Story já mandado para o celular: com a mesma arte e o mesmo link, o QR code reabre sem mandar de novo. */
@@ -86,7 +88,7 @@ export function NovaOferta(props: {
   const [textoCopiado, setTextoCopiado] = useState(false);
   const [previa, setPrevia] = useState<{ formato: 'story' | 'feed'; url: string } | null>(null);
   const [erroPrevia, setErroPrevia] = useState(false);
-  const [ocupado, setOcupado] = useState<'salvar' | 'copiar' | 'celular' | null>(null);
+  const [ocupado, setOcupado] = useState<'salvar' | 'copiar' | 'celular' | 'telegram' | null>(null);
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const [salvo, setSalvo] = useState<Salvo | null>(null);
   const [noCelular, setNoCelular] = useState<NoCelular | null>(null);
@@ -102,6 +104,11 @@ export function NovaOferta(props: {
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const [novoDestino, setNovoDestino] = useState('');
   const [adicionando, setAdicionando] = useState(false);
+  /** Bot do Telegram: token neste computador e canais com o bot ligado. */
+  const [bot, setBot] = useState<{ token: boolean; canais: DestinoLinha[] } | null>(null);
+  const [publicarAberto, setPublicarAberto] = useState(false);
+  const [escolhidos, setEscolhidos] = useState<Set<string>>(new Set());
+  const [resultadoTelegram, setResultadoTelegram] = useState<Aviso | null>(null);
 
   const [afiliados, setAfiliados] = useState<DadosPorLoja | null>(null);
   const [segredoShopee, setSegredoShopee] = useState(false);
@@ -121,6 +128,18 @@ export function NovaOferta(props: {
       vivo = false;
     };
   }, [perfil, servicos]);
+
+  // Bot do Telegram: confere ao abrir a aba (pode ter sido ligado em Canais).
+  useEffect(() => {
+    if (!perfil || aba !== 'telegram') return;
+    let vivo = true;
+    Promise.all([servicos.ponte.telegramTokenExiste(perfil.id), servicos.banco.listarDestinos(perfil.id)])
+      .then(([token, todos]) => vivo && setBot({ token, canais: todos.filter((d) => d.tipo === 'telegram' && d.ativo && d.chat) }))
+      .catch(() => vivo && setBot({ token: false, canais: [] }));
+    return () => {
+      vivo = false;
+    };
+  }, [perfil, servicos, aba]);
 
   const a = ACAO[aba];
   const story = aba === 'stories';
@@ -181,6 +200,7 @@ export function NovaOferta(props: {
   useEffect(() => {
     setSalvo(null);
     setAviso(null);
+    setResultadoTelegram(null);
   }, [dadosArte]);
 
   // Foto do produto: Ctrl+V em qualquer lugar da tela (menos texto colado dentro de um campo).
@@ -227,6 +247,7 @@ export function NovaOferta(props: {
     setPrevia(null);
     setNoCelular(null);
     setRegistros({});
+    setResultadoTelegram(null);
   }
 
   /** Mudou o produto depois de gerar um link: o próximo link vai para uma oferta nova, com os dados novos. */
@@ -499,6 +520,82 @@ export function NovaOferta(props: {
     }
   }
 
+  const botPronto = !!bot?.token && bot.canais.length > 0;
+  const legendaTelegram = canalTexto === 'telegram' ? textoAtual : '';
+  const tamanhoLegenda = legendaTelegram.length;
+  const motivoPublicar = !servicos.ponte.disponivel
+    ? 'O bot só funciona no programa instalado.'
+    : !botPronto
+      ? 'Ligue o bot do Telegram em Canais.'
+      : !gerados.telegram
+        ? 'Gere o link do Telegram antes: o texto leva o link.'
+        : (arteBloqueio ??
+          (!legendaTelegram.trim()
+            ? 'Escreva o texto do Telegram.'
+            : tamanhoLegenda > MAX_LEGENDA_TELEGRAM
+              ? `O texto tem ${tamanhoLegenda.toLocaleString('pt-BR')} caracteres; com a foto o Telegram aceita até ${MAX_LEGENDA_TELEGRAM.toLocaleString('pt-BR')}.`
+              : null));
+
+  function abrirPublicar() {
+    if (!bot) return;
+    setEscolhidos(new Set(bot.canais.map((d) => d.id)));
+    setResultadoTelegram(null);
+    setPublicarAberto(true);
+  }
+
+  /** Publica pelo bot oficial e grava cada envio (publicado, incerto ou falhou) em Publicações. */
+  async function publicarTelegram() {
+    const link = gerados.telegram;
+    if (!perfil || !link || !dadosArte || !bot || motivoPublicar) return;
+    const alvos = bot.canais.filter((d) => escolhidos.has(d.id) && d.chat);
+    if (alvos.length === 0) return;
+    setOcupado('telegram');
+    setAviso(null);
+    const legenda = legendaTelegram;
+    const base = { ofertaId: link.ofertaId, linkId: link.id, canal: 'telegram' as const, texto: legenda, preco: preco.ok ? preco.valor : null, cupom: cupom.trim() || null };
+    const saiu: string[] = [];
+    const problemas: string[] = [];
+    let incerto: string | null = null;
+    try {
+      const png = await servicos.arte.png(dadosArte);
+      for (const d of alvos) {
+        let envio: EnvioRegistro;
+        try {
+          const r = await servicos.ponte.telegramPublicar(perfil.id, d.chat ?? '', legenda, png);
+          if (r.resultado === 'publicado') {
+            envio = { ...base, destinoId: d.id, situacao: 'publicado', mensagemId: String(r.mensagem), erro: null };
+            saiu.push(d.nome);
+          } else {
+            envio = { ...base, destinoId: d.id, situacao: 'envio_incerto', mensagemId: null, erro: r.motivo };
+            incerto = alvos.length > 1 ? `${d.nome}: ${r.motivo}` : r.motivo;
+          }
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : 'Não consegui publicar no Telegram.';
+          envio = { ...base, destinoId: d.id, situacao: 'falhou', mensagemId: null, erro: msg };
+          problemas.push(alvos.length > 1 ? `${d.nome}: ${msg}` : msg);
+        }
+        try {
+          await servicos.banco.registrarEnvio(perfil, envio);
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : 'erro no banco';
+          problemas.push(
+            envio.situacao === 'publicado'
+              ? `Saiu em ${d.nome}, mas não consegui registrar em Publicações (${msg}). Não publique de novo.`
+              : `Também não consegui registrar a tentativa em Publicações (${msg}).`,
+          );
+        }
+      }
+    } catch (e) {
+      problemas.push(e instanceof Error ? e.message : 'Não consegui gerar a arte.');
+    } finally {
+      setOcupado(null);
+      setPublicarAberto(false);
+    }
+    if (saiu.length) setRegistros((r) => ({ ...r, telegram: { linkId: link.id, nomes: saiu, publicado: true } }));
+    if (problemas.length) setResultadoTelegram({ tipo: 'erro', texto: problemas.join(' ') });
+    else if (incerto) setResultadoTelegram({ tipo: 'aviso', texto: incerto });
+  }
+
   const urlPrevia = previa && previa.formato === a.formato ? previa.url : null;
   const salvoAqui = salvo && ACAO[salvo.aba].formato === a.formato ? salvo : null;
   const descricaoArte = calculo
@@ -642,7 +739,9 @@ export function NovaOferta(props: {
                 </label>
                 <div className="linha linha-texto">
                   <small>
-                    {canalTexto === 'whatsapp' ? '*negrito*, ~riscado~ e _itálico_ são do próprio WhatsApp.' : 'Preço, cupom e selo saem da mesma conta da arte.'}
+                    {canalTexto === 'whatsapp'
+                      ? '*negrito*, ~riscado~ e _itálico_ são do próprio WhatsApp.'
+                      : `Preço, cupom e selo saem da mesma conta da arte. ${tamanhoLegenda.toLocaleString('pt-BR')} de ${MAX_LEGENDA_TELEGRAM.toLocaleString('pt-BR')} caracteres com a foto.`}
                   </small>
                   {textoEditado && (
                     <button
@@ -679,7 +778,7 @@ export function NovaOferta(props: {
             <div className="acoes">
               <button
                 type="button"
-                className={gerado ? 'principal' : undefined}
+                className={gerado && !(aba === 'telegram' && botPronto) ? 'principal' : undefined}
                 disabled={!!arteBloqueio || !!ocupado}
                 title={arteBloqueio ?? undefined}
                 onClick={() => void salvarArte()}
@@ -709,7 +808,38 @@ export function NovaOferta(props: {
                   {textoCopiado ? 'Texto copiado' : 'Copiar texto'}
                 </button>
               )}
+              {aba === 'telegram' && (
+                <button
+                  type="button"
+                  className={botPronto && gerado ? 'principal' : undefined}
+                  disabled={!!motivoPublicar || !!ocupado || !!registro}
+                  title={motivoPublicar ?? (registro ? 'Já publicado com este link. Para outro post, gere outro link.' : undefined)}
+                  onClick={abrirPublicar}
+                >
+                  {ocupado === 'telegram' ? 'Publicando…' : 'Publicar no Telegram'}
+                </button>
+              )}
             </div>
+            {aba === 'telegram' && lido && bot && !botPronto && servicos.ponte.disponivel && (
+              <small>
+                Para publicar direto no canal,{' '}
+                <button type="button" className="link" onClick={() => props.irPara('canais')}>
+                  ligue o bot em Canais
+                </button>
+                . Sem o bot, copie a arte e o texto e marque onde publicou.
+              </small>
+            )}
+            {aba === 'telegram' && tamanhoLegenda > MAX_LEGENDA_TELEGRAM && (
+              <small className="resultado erro" role="alert">
+                O texto tem {tamanhoLegenda.toLocaleString('pt-BR')} caracteres. Com a foto, o Telegram aceita até{' '}
+                {MAX_LEGENDA_TELEGRAM.toLocaleString('pt-BR')}: encurte para publicar pelo bot.
+              </small>
+            )}
+            {aba === 'telegram' && resultadoTelegram && (
+              <p className={`resultado ${resultadoTelegram.tipo}`} role={resultadoTelegram.tipo === 'erro' ? 'alert' : 'status'}>
+                {resultadoTelegram.texto}
+              </p>
+            )}
             {canalTexto && lido && !gerados[canalTexto] && <small>Gere o link do {NOME_ABA[canalTexto]} para copiar o texto com o link.</small>}
             {story && lido && !linkStories && <small>Gere o link do Stories para abrir o story no celular junto com o link do adesivo.</small>}
             {salvoAqui && (
@@ -748,7 +878,8 @@ export function NovaOferta(props: {
             {registro ? (
               <div className="resultado ok salvo" role="status">
                 <span>
-                  Registrado em Publicações: <strong>{registro.nomes.join(', ')}</strong>
+                  {registro.publicado ? 'Publicado no Telegram e registrado em Publicações: ' : 'Registrado em Publicações: '}
+                  <strong>{registro.nomes.join(', ')}</strong>
                 </span>
                 <button type="button" className="link" onClick={() => props.irPara('publicacoes')}>
                   Ver publicações
@@ -840,6 +971,55 @@ export function NovaOferta(props: {
             )}
           </div>
         )}
+      </Dialogo>
+      <Dialogo
+        aberto={publicarAberto}
+        titulo="Publicar no Telegram"
+        aoFechar={() => ocupado !== 'telegram' && setPublicarAberto(false)}
+        acoes={
+          <>
+            <button type="button" disabled={ocupado === 'telegram'} onClick={() => setPublicarAberto(false)}>
+              Cancelar
+            </button>
+            <button type="button" className="principal" disabled={ocupado === 'telegram' || escolhidos.size === 0} onClick={() => void publicarTelegram()}>
+              {ocupado === 'telegram' ? 'Publicando…' : 'Publicar agora'}
+            </button>
+          </>
+        }
+      >
+        <div className="pilha-compacta">
+          {bot && bot.canais.length > 1 ? (
+            <fieldset className="lista-marcar">
+              <legend className="so-leitor">Canais</legend>
+              {bot.canais.map((d) => (
+                <label className="marcar" key={d.id}>
+                  <input
+                    type="checkbox"
+                    checked={escolhidos.has(d.id)}
+                    onChange={(e) =>
+                      setEscolhidos((m) => {
+                        const novo = new Set(m);
+                        if (e.target.checked) novo.add(d.id);
+                        else novo.delete(d.id);
+                        return novo;
+                      })
+                    }
+                  />
+                  {d.nome} ({d.chat})
+                </label>
+              ))}
+            </fieldset>
+          ) : (
+            <p>
+              Canal: <strong>{bot?.canais[0]?.nome}</strong> ({bot?.canais[0]?.chat})
+            </p>
+          )}
+          <div className="publicar-previa">
+            {urlPrevia && <img src={urlPrevia} alt={descricaoArte} />}
+            <pre className="legenda-previa">{legendaTelegram}</pre>
+          </div>
+          <small>Sai na hora para todo mundo do canal. Confira preço, cupom e link antes.</small>
+        </div>
       </Dialogo>
       <Dialogo
         aberto={!!marcar}

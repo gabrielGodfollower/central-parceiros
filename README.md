@@ -2,13 +2,13 @@
 
 Programa para Windows que transforma um link de produto em oferta pronta para divulgar: troca pela tag de afiliado, gera texto e arte, envia para o Telegram, prepara o WhatsApp e os Stories, e conta os cliques 24 horas por dia num redirecionador na nuvem.
 
-> Situação: **pronto para apresentar (modo demonstração)**. Login, as 7 telas com números de verdade (cliques por dia, canal, oferta e loja), grupos e canais por perfil, links curtos por canal, arte e textos prontos para salvar e copiar, o story aberto no celular por QR code e "Já publiquei" / "Marcar onde enviei" registrando cada publicação. O redirecionador de cliques já está no ar. Para apresentar sem contas: botão **Ver demonstração** na tela de entrar (`docs/modo-demonstracao.md`). Primeiro acesso: `docs/primeiro-acesso.md`. Lojas: `docs/lojas-e-afiliados.md`. Textos e artes: `docs/textos-e-artes.md`. Celular: `docs/abrir-no-celular.md`.
+> Situação: **pronto para apresentar (modo demonstração)**. Login, as 7 telas com números de verdade (cliques por dia, canal, oferta e loja), grupos e canais por perfil, links curtos por canal, arte e textos prontos para salvar e copiar, o story aberto no celular por QR code, a publicação no canal do Telegram pelo bot oficial e "Já publiquei" / "Marcar onde enviei" registrando cada publicação. O redirecionador de cliques já está no ar. Para apresentar sem contas: botão **Ver demonstração** na tela de entrar (`docs/modo-demonstracao.md`). Primeiro acesso: `docs/primeiro-acesso.md`. Lojas: `docs/lojas-e-afiliados.md`. Textos e artes: `docs/textos-e-artes.md`. Celular: `docs/abrir-no-celular.md`. Telegram: `docs/telegram.md`.
 
 ## Estrutura
 
 ```
 apps/desktop          Programa Windows (Tauri 2 + React + TypeScript + Vite)
-apps/desktop/src-tauri  Lado Rust do programa (cofre do Windows, API da Shopee, abrir link encurtado, salvar arte)
+apps/desktop/src-tauri  Lado Rust do programa (cofre do Windows, API da Shopee, bot do Telegram, abrir link encurtado, salvar arte)
 apps/redirecionador   Cloudflare Worker dos links curtos (clique + redirecionamento)
 packages/contratos    Tipos compartilhados (lojas, canais)
 packages/nucleo       Regras puras e testadas (ler link, reconhecer loja, código do link curto, preço, textos)

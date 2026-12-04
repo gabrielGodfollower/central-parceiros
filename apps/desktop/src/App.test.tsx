@@ -5,7 +5,7 @@ import type { DadosPorLoja } from '@central/lojas';
 import { LINK_PENDENTE, calcularOferta, textoTelegram, textoWhatsApp } from '@central/nucleo';
 import { App } from './App.tsx';
 import { PAGINAS } from './componentes/navegacao.ts';
-import type { Servicos } from './servicos/afiliados.ts';
+import type { EnvioTelegram, Servicos, StatusBot } from './servicos/afiliados.ts';
 import { explicarErroLogin, type Acesso, type Autenticacao, type Usuario } from './servicos/autenticacao.ts';
 import type { EnvioCelular } from './servicos/celular.ts';
 import { DADOS_VAZIOS, type DadosPerfil, type DestinoLinha } from './servicos/painel.ts';
@@ -54,9 +54,20 @@ function authFalsa(opcoes: { logado?: boolean; acesso?: Acesso; senhaCerta?: str
 const PERFIL = { id: '0b7f3c2e-1a2b-4c3d-8e9f-001122334455', nome: 'Parceira A', apelido: '@parceira', organizacaoId: 'org1' };
 
 function servicosFalsos(
-  op: { dados?: DadosPorLoja; disponivel?: boolean; segredo?: boolean; slugRepetido?: number; destinos?: DestinoLinha[]; painel?: DadosPerfil } = {},
+  op: {
+    dados?: DadosPorLoja;
+    disponivel?: boolean;
+    segredo?: boolean;
+    slugRepetido?: number;
+    destinos?: DestinoLinha[];
+    painel?: DadosPerfil;
+    token?: boolean;
+    statusBot?: StatusBot;
+    envio?: EnvioTelegram;
+  } = {},
 ) {
   let repetidos = op.slugRepetido ?? 0;
+  let token = op.token ?? false;
   let links = 0;
   const destinos: DestinoLinha[] = structuredClone(op.destinos ?? []);
   const banco = {
@@ -76,6 +87,11 @@ function servicosFalsos(
       if (d) d.ativo = false;
     }),
     registrarPublicacoes: vi.fn(async () => {}),
+    ligarBot: vi.fn(async (_perfil: unknown, id: string, chat: string | null) => {
+      const d = destinos.find((x) => x.id === id);
+      if (d) d.chat = chat;
+    }),
+    registrarEnvio: vi.fn(async () => {}),
   };
   const ponte = {
     disponivel: op.disponivel ?? false,
@@ -86,6 +102,18 @@ function servicosFalsos(
     apagarSegredo: vi.fn(async () => {}),
     salvarArte: vi.fn(async (nome: string) => ({ caminho: `C:\\Users\\p\\Pictures\\Vitrine Studio\\${nome}.png`, arquivo: `${nome}.png` })),
     mostrarArte: vi.fn(async () => {}),
+    telegramGravarToken: vi.fn(async () => {
+      token = true;
+    }),
+    telegramTokenExiste: vi.fn(async () => token),
+    telegramApagarToken: vi.fn(async () => {
+      token = false;
+    }),
+    telegramConferir: vi.fn(async (_perfil: string, canal: string): Promise<{ canal: string; status: StatusBot }> => ({
+      canal: canal.startsWith('@') ? canal : `@${canal.replace(/^(https?:\/\/)?t\.me\//, '')}`,
+      status: op.statusBot ?? { bot: '@josebot', canal: 'Achadinhos da José', canalPublico: '@achadinhos_da_jose', administrador: true, podePublicar: true },
+    })),
+    telegramPublicar: vi.fn(async (): Promise<EnvioTelegram> => op.envio ?? { resultado: 'publicado', mensagem: 42, endereco: 'https://t.me/achadinhos_da_jose/42' }),
   };
   const arte = {
     svg: vi.fn(async (d: DadosArte) => `<svg data-formato="${d.formato}"/>`),
@@ -245,11 +273,11 @@ describe('Canais e diálogo comum', () => {
   it('Bot do Telegram abre o diálogo legível e fecha pelo botão', async () => {
     await abrirLogado();
     irPara('Canais');
-    fireEvent.click(await screen.findByRole('button', { name: 'Publicar sozinho pelo bot do Telegram' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Como funciona o bot do Telegram' }));
     const dialogo = screen.getByRole('dialog', { name: 'Bot do Telegram' });
     expect(dialogo.hasAttribute('open')).toBe(true);
     expect(dialogo.className).toBe('dialogo');
-    expect(within(dialogo).getByText(/Cofre do Windows, nunca no banco/)).toBeTruthy();
+    expect(within(dialogo).getByText(/Cofre do Windows deste/)).toBeTruthy();
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Entendi' }));
     await waitFor(() => expect(dialogo.hasAttribute('open')).toBe(false));
   });
@@ -257,7 +285,7 @@ describe('Canais e diálogo comum', () => {
   it('Esc (cancel) fecha o diálogo', async () => {
     await abrirLogado();
     irPara('Canais');
-    fireEvent.click(await screen.findByRole('button', { name: 'Publicar sozinho pelo bot do Telegram' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Como funciona o bot do Telegram' }));
     const dialogo = screen.getByRole('dialog', { name: 'Bot do Telegram' });
     fireEvent(dialogo, new Event('cancel', { cancelable: true }));
     await waitFor(() => expect(dialogo.hasAttribute('open')).toBe(false));
@@ -955,6 +983,145 @@ describe('Nova oferta: marcar onde publicou', () => {
     fireEvent.click(dialogo.getByRole('button', { name: 'Registrar envio' }));
     expect((await dialogo.findByRole('alert')).textContent).toBe('Sem internet agora. Tente de novo.');
     expect(painelCanal().getByRole('button', { name: 'Marcar grupos onde enviei' })).toBeTruthy();
+  });
+});
+
+describe('Telegram pelo bot oficial', () => {
+  const TOKEN = '123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw0';
+  const CANAL: DestinoLinha = { id: 'tg', tipo: 'telegram', nome: 'Achadinhos da José', ativo: true, chat: '@achadinhos_da_jose' };
+
+  async function gerarLinkTelegram() {
+    fireEvent.click(screen.getByRole('tab', { name: 'Telegram' }));
+    fireEvent.click(painelCanal().getByRole('button', { name: 'Gerar link do Telegram' }));
+    return ((await painelCanal().findByLabelText('Link do Telegram')) as HTMLTextAreaElement).value;
+  }
+  const botaoPublicar = () => painelCanal().getByRole('button', { name: 'Publicar no Telegram' }) as HTMLButtonElement;
+
+  it('Canais: liga o bot com o token no Cofre e o @ do canal conferido', async () => {
+    const servicos = servicosFalsos({ disponivel: true, destinos: [{ ...CANAL, chat: null }] });
+    await abrirLogado(undefined, servicos);
+    irPara('Canais');
+    const telegram = within(await screen.findByRole('region', { name: 'Telegram' }));
+    expect(await telegram.findByText('Publicação manual')).toBeTruthy();
+    fireEvent.click(telegram.getByRole('button', { name: 'Ligar o bot' }));
+    const dialogo = within(screen.getByRole('dialog', { name: 'Ligar o bot do Telegram' }));
+    const token = dialogo.getByLabelText('Token do bot') as HTMLInputElement;
+    expect(token.type).toBe('password');
+    fireEvent.change(dialogo.getByLabelText('@ do canal'), { target: { value: 't.me/achadinhos_da_jose' } });
+    fireEvent.change(token, { target: { value: TOKEN } });
+    fireEvent.click(dialogo.getByRole('button', { name: 'Conferir e ligar' }));
+    expect(await telegram.findByText('Bot ligado: publica em @achadinhos_da_jose')).toBeTruthy();
+    expect(telegram.getByText(/Pronto: @josebot publica em "Achadinhos da José"/)).toBeTruthy();
+    expect(servicos.ponte.telegramGravarToken).toHaveBeenCalledWith(PERFIL.id, TOKEN);
+    expect(servicos.ponte.telegramConferir).toHaveBeenCalledWith(PERFIL.id, 't.me/achadinhos_da_jose');
+    expect(servicos.banco.ligarBot).toHaveBeenCalledWith(PERFIL, 'tg', '@achadinhos_da_jose');
+    // O token não fica na tela nem vai para o banco.
+    expect(JSON.stringify(servicos.banco.ligarBot.mock.calls)).not.toContain(TOKEN);
+  });
+
+  it('Canais: bot que ainda não é administrador não liga e explica o passo', async () => {
+    const servicos = servicosFalsos({
+      disponivel: true,
+      token: true,
+      destinos: [{ ...CANAL, chat: null }],
+      statusBot: { bot: '@josebot', canal: 'Achadinhos da José', canalPublico: null, administrador: false, podePublicar: false },
+    });
+    await abrirLogado(undefined, servicos);
+    irPara('Canais');
+    const telegram = within(await screen.findByRole('region', { name: 'Telegram' }));
+    fireEvent.click(await telegram.findByRole('button', { name: 'Ligar o bot' }));
+    const dialogo = within(screen.getByRole('dialog', { name: 'Ligar o bot do Telegram' }));
+    fireEvent.change(dialogo.getByLabelText('@ do canal'), { target: { value: '@achadinhos_da_jose' } });
+    fireEvent.click(dialogo.getByRole('button', { name: 'Conferir e ligar' }));
+    expect((await dialogo.findByRole('alert')).textContent).toMatch(/ainda não é administrador.*Publicar mensagens/);
+    expect(servicos.ponte.telegramGravarToken).not.toHaveBeenCalled();
+    expect(servicos.banco.ligarBot).not.toHaveBeenCalled();
+  });
+
+  it('Canais: fora do programa o bot não liga', async () => {
+    await abrirLogado(undefined, servicosFalsos({ destinos: [{ ...CANAL, chat: null }] }));
+    irPara('Canais');
+    fireEvent.click(await screen.findByRole('button', { name: 'Ligar o bot' }));
+    const dialogo = within(screen.getByRole('dialog', { name: 'Ligar o bot do Telegram' }));
+    expect((dialogo.getByRole('button', { name: 'Conferir e ligar' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(dialogo.getByText('O bot só funciona no programa instalado.')).toBeTruthy();
+  });
+
+  it('publica arte e texto no canal e registra em Publicações', async () => {
+    const servicos = servicosFalsos({ dados: DADOS_ML, disponivel: true, token: true, destinos: [CANAL] });
+    await abrirLogado(undefined, servicos);
+    await preencherProduto();
+    const link = await gerarLinkTelegram();
+    await waitFor(() => expect(botaoPublicar().disabled).toBe(false));
+    fireEvent.click(botaoPublicar());
+    const dialogo = within(screen.getByRole('dialog', { name: 'Publicar no Telegram' }));
+    expect(dialogo.getByText('Achadinhos da José')).toBeTruthy();
+    fireEvent.click(dialogo.getByRole('button', { name: 'Publicar agora' }));
+    expect(await painelCanal().findByText(/Publicado no Telegram e registrado em Publicações/)).toBeTruthy();
+    const texto = textoTelegram(CALCULO, link);
+    expect(servicos.ponte.telegramPublicar).toHaveBeenCalledWith(PERFIL.id, '@achadinhos_da_jose', texto, expect.any(Uint8Array));
+    expect(servicos.banco.registrarEnvio).toHaveBeenCalledWith(PERFIL, {
+      ofertaId: 'oferta-1',
+      linkId: 'link-1',
+      canal: 'telegram',
+      destinoId: 'tg',
+      texto,
+      preco: 189.9,
+      cupom: 'FONE10',
+      situacao: 'publicado',
+      mensagemId: '42',
+      erro: null,
+    });
+    // Com o mesmo link não publica duas vezes.
+    expect(botaoPublicar().disabled).toBe(true);
+  });
+
+  it('erro do Telegram aparece em português e fica como "Falhou" em Publicações', async () => {
+    const servicos = servicosFalsos({ dados: DADOS_ML, disponivel: true, token: true, destinos: [CANAL] });
+    servicos.ponte.telegramPublicar.mockRejectedValueOnce(new Error('O bot não pode publicar no canal.'));
+    await abrirLogado(undefined, servicos);
+    await preencherProduto();
+    await gerarLinkTelegram();
+    await waitFor(() => expect(botaoPublicar().disabled).toBe(false));
+    fireEvent.click(botaoPublicar());
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Publicar no Telegram' })).getByRole('button', { name: 'Publicar agora' }));
+    expect((await painelCanal().findByText('O bot não pode publicar no canal.')).getAttribute('role')).toBe('alert');
+    expect(servicos.banco.registrarEnvio).toHaveBeenCalledWith(PERFIL, expect.objectContaining({ situacao: 'falhou', erro: 'O bot não pode publicar no canal.' }));
+    expect(botaoPublicar().disabled).toBe(false);
+  });
+
+  it('internet caiu no meio: avisa para conferir no canal e registra "Envio incerto"', async () => {
+    const motivo = 'A internet caiu durante o envio. Confira no canal se a oferta saiu antes de publicar de novo.';
+    const servicos = servicosFalsos({ dados: DADOS_ML, disponivel: true, token: true, destinos: [CANAL], envio: { resultado: 'incerto', motivo } });
+    await abrirLogado(undefined, servicos);
+    await preencherProduto();
+    await gerarLinkTelegram();
+    await waitFor(() => expect(botaoPublicar().disabled).toBe(false));
+    fireEvent.click(botaoPublicar());
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Publicar no Telegram' })).getByRole('button', { name: 'Publicar agora' }));
+    expect(await painelCanal().findByText(motivo)).toBeTruthy();
+    expect(servicos.banco.registrarEnvio).toHaveBeenCalledWith(PERFIL, expect.objectContaining({ situacao: 'envio_incerto', mensagemId: null }));
+  });
+
+  it('sem bot ligado o botão explica e leva a Canais', async () => {
+    const servicos = servicosFalsos({ dados: DADOS_ML, disponivel: true });
+    await abrirLogado(undefined, servicos);
+    await preencherProduto();
+    await gerarLinkTelegram();
+    expect(botaoPublicar().disabled).toBe(true);
+    expect(botaoPublicar().title).toBe('Ligue o bot do Telegram em Canais.');
+    fireEvent.click(await painelCanal().findByRole('button', { name: 'ligue o bot em Canais' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Canais' })).toBeTruthy();
+  });
+
+  it('texto acima de 1.024 caracteres não sai pelo bot', async () => {
+    const servicos = servicosFalsos({ dados: DADOS_ML, disponivel: true, token: true, destinos: [CANAL] });
+    await abrirLogado(undefined, servicos);
+    await preencherProduto();
+    await gerarLinkTelegram();
+    fireEvent.change(screen.getByLabelText('Texto do Telegram'), { target: { value: 'a'.repeat(1100) } });
+    expect((await painelCanal().findByText(/O texto tem 1.100 caracteres/)).getAttribute('role')).toBe('alert');
+    expect(botaoPublicar().disabled).toBe(true);
   });
 });
 
