@@ -655,6 +655,11 @@ export function NovaOferta(props: {
               Cupom
               <input value={cupom} maxLength={60} spellCheck={false} placeholder="Opcional" onChange={(e) => mudarProduto(() => setCupom(e.target.value))} />
             </label>
+            {REGRAS_LOJA[lido.loja].avisoCupom && (
+              <small className="resultado aviso aviso-regra" role="note">
+                {REGRAS_LOJA[lido.loja].avisoCupom}
+              </small>
+            )}
             {!REGRAS_LOJA[lido.loja].mostraPreco && (
               <small className="resultado aviso aviso-regra" role="note">
                 Regra da {NOME_LOJA[lido.loja]}: preço digitado não pode ir para a arte nem para o texto (o preço muda e só vale o

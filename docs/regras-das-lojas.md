@@ -7,7 +7,7 @@ vocês fizerem nessas contas conta como feito por ela. Este guia separa três co
 - **Na operação**: regra que depende de vocês no dia a dia (o programa não tem como garantir).
 - **Recomendação**: não é regra escrita, mas evita problema.
 
-Conferido em 04/12/2026. A Amazon foi lida nos textos oficiais; Mercado Livre, Shopee, Magalu e Shein só abrem os termos
+Conferido em 04/12/2026. Amazon e Shopee foram lidas nos textos oficiais; Mercado Livre, Magalu e Shein só abrem os termos
 completos com a conta logada, então o que está aqui sobre elas vem de guias e precisa ser conferido no painel dela.
 
 ## Amazon (textos oficiais)
@@ -54,9 +54,43 @@ oficial com data e hora. Aí o preço pode voltar para a Amazon no programa.
   não pagam).
 - Anúncio pago só com aprovação e sem usar "Mercado Livre" como palavra-chave.
 
-## Shopee, Magalu e Shein (termos oficiais só logada)
+## Shopee (Termos e Condições oficiais, atualizados em 09/09/2026)
 
-- **Shopee**: link pela API oficial ou pelo portal dela; o programa põe canal e código nos sub_ids. Ninguém compra pelos links dela.
+**No programa**
+
+| Regra | Cláusula | Como o programa cumpre |
+|---|---|---|
+| A mídia (canal, grupo, página) não pode ter nome, marca ou logo da Shopee | 2.3(a) | O rodapé da arte da Shopee sai só com "Publicidade · link de afiliada", sem o nome da loja |
+| Cupom nominal de outro afiliado não pode ser divulgado | 13.1.1 | A Nova oferta avisa perto do campo de cupom |
+| Link de afiliada sem alteração e visível para quem clica | 2.2 e 4.4 | Link gerado pela API oficial, com o canal nos sub_ids (ver decisão sobre link direto ou curto) |
+
+**Na operação**
+
+- **Cadastrar a mídia**: a Comunidade do WhatsApp e o canal do Telegram precisam estar registrados no programa e ser
+  públicos pelo que foi informado no cadastro (1.3 e 2.3).
+- **Nome, foto e descrição** do grupo e do canal sem "Shopee" e sem o logo (2.3(a)).
+- **Ninguém compra pelos links dela**: compra do próprio afiliado, ou de quem está ligado a ele, não paga e pode ser estornada (3.6(c)).
+- Compra para revender não paga (3.6(f)).
+- **Sem sorteio, loteria ou jogo** no canal (4.3(h)).
+- **Anúncio pago** só em Instagram, Facebook, TikTok e Pinterest Ads, feito pela conta dela; Google Ads e Bing Ads são
+  proibidos, e "Shopee" não pode ser palavra-chave (2.3(b), 4.3(c), 4.3(i)).
+- Sem e-mail marketing sem autorização da Shopee (4.3(a)); sem notícia falsa ou exagero (4.3(j)); não falar em nome da Shopee (4.1).
+- Informar as regras do cupom quando divulgar um (13.2).
+- Atos de terceiros na conta contam como dela: a Shopee pode encerrar a conta "e não permitirá que nenhum terceiro
+  realize" as ações proibidas (4.3). Em caso de violação, o saldo pode ser perdido (7.5).
+- Não divulgar negociações especiais com a Shopee sem autorização (17.11).
+
+**Comissão e pagamento**
+
+- Atribuição pelo último clique, em até 7 dias (3.11).
+- Comissão padrão de 3% para cliente que já compra na Shopee; mais com Comissão Extra das lojas (até 30%). Calculada
+  sem frete, cupons e moedas.
+- Pessoa física recebe pela conta Maree (no app da Shopee), em até 60 dias após a aprovação, com valor mínimo.
+  Pessoa jurídica: conta corrente no CNPJ e nota fiscal com código 10.08, 17.06 ou 17.25 (3.4.1, 3.8). Ponto para o contador.
+- Indique e Ganhe: R$ 20 por afiliado indicado que fizer 5 vendas em 30 dias (12).
+
+## Magalu e Shein (termos oficiais ainda não lidos)
+
 - **Magalu**: paga só para CPF/CNPJ igual ao da conta do banco cadastrada. Ninguém compra pelos links dela.
 - **Shein**: o link de afiliado só sai do painel dela (link copiado do site não dá comissão). O programa aceita o link do
   painel como está e avisa quando parece link comum.
@@ -71,7 +105,7 @@ oficial com data e hora. Aí o preço pode voltar para a Amazon no programa.
 ## O que conferir no painel dela
 
 1. Mercado Livre: cadastrar Comunidade do WhatsApp e canal do Telegram no perfil de afiliado.
-2. Shopee, Magalu e Shein: abrir os termos logada e conferir se há regra sobre grupos, preço ou terceiros operando a conta.
+2. Shopee: cadastrar a Comunidade e o canal como mídia. Magalu e Shein: abrir os termos logada e conferir.
 3. Amazon (quando a conta existir): conferir se a frase da declaração continua a mesma.
 
 ## Fontes
@@ -79,4 +113,5 @@ oficial com data e hora. Aí o preço pode voltar para a Amazon no programa.
 - Amazon: Contrato Operacional do Programa de Associados Amazon.com.br (15/10/2025) e Políticas do Programa (14/04/2026),
   em associados.amazon.com.br (Ajuda → Contrato e Políticas).
 - Mercado Livre: guias públicos do Programa de Afiliados (termos completos no portal de afiliados, logado).
-- Shopee, Magalu, Shein: portais de afiliados de cada loja (logado).
+- Shopee: Termos e Condições do Programa de Afiliados (Central de Ajuda, atualizado em 09/09/2026).
+- Magalu, Shein: portais de afiliados de cada loja (logado).

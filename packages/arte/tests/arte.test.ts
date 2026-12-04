@@ -172,3 +172,12 @@ describe('regras da Amazon na arte', () => {
     }
   });
 });
+
+describe('regra da Shopee na arte', () => {
+  it.each(['story', 'feed'] as const)('%s: rodapé sem o nome da Shopee', (formato) => {
+    const shopee = calcularOferta({ nome: 'Kit 3 camisetas', loja: 'shopee', preco: 59.9, precoAnterior: 89.9, cupom: null });
+    const textos = textosDaArte(montarArte(dados({ formato, calculo: shopee })));
+    expect(textos).toContain(SELO_PUBLICIDADE);
+    expect(textos.join(' | ')).not.toMatch(/Shopee/i);
+  });
+});

@@ -143,7 +143,7 @@ function linhaCupom(cupom: string, t: (typeof TEMAS)[Modelo], tam: number): No {
 
 /** Identificação de publicidade e, quando a loja exige (Amazon), a declaração dela logo abaixo. */
 function rodape(d: DadosArte, t: (typeof TEMAS)[Modelo], tam: number): No {
-  const selo = h('div', { fontFamily: 'Outfit', fontWeight: 500, fontSize: tam, color: t.publicidade }, `${SELO_PUBLICIDADE} · ${d.calculo.loja}`);
+  const selo = h('div', { fontFamily: 'Outfit', fontWeight: 500, fontSize: tam, color: t.publicidade }, d.calculo.lojaNaArte ? `${SELO_PUBLICIDADE} · ${d.calculo.lojaNaArte}` : SELO_PUBLICIDADE);
   if (!d.calculo.declaracao) return selo;
   return h(
     'div',

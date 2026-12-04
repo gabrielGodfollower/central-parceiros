@@ -23,16 +23,26 @@ export interface RegraLoja {
   declaracao: string | null;
   /** Foto copiada do site da loja não pode ser usada. */
   fotoPropria: boolean;
+  /** false: o nome da loja não vai na arte (Shopee, Termos 2.3(a): a mídia não pode ter nome, marca ou logo da loja). */
+  nomeNaArte: boolean;
+  /** Aviso perto do campo de cupom. */
+  avisoCupom: string | null;
 }
 
 export const DECLARACAO_AMAZON = 'Como participante do Programa de Associados da Amazon, sou remunerado pelas compras qualificadas efetuadas';
 
-const SEM_REGRA: RegraLoja = { mostraPreco: true, verPreco: null, declaracao: null, fotoPropria: false };
+const SEM_REGRA: RegraLoja = { mostraPreco: true, verPreco: null, declaracao: null, fotoPropria: false, nomeNaArte: true, avisoCupom: null };
 
 export const REGRAS_LOJA: Record<LojaId, RegraLoja> = {
-  amazon: { mostraPreco: false, verPreco: 'Veja o preço na Amazon', declaracao: DECLARACAO_AMAZON, fotoPropria: true },
+  amazon: { ...SEM_REGRA, mostraPreco: false, verPreco: 'Veja o preço na Amazon', declaracao: DECLARACAO_AMAZON, fotoPropria: true },
   mercadolivre: SEM_REGRA,
-  shopee: SEM_REGRA,
+  // Termos do Programa de Afiliados Shopee (09/09/2026): 2.3(a) sem nome/marca/logo da Shopee na mídia;
+  // 13.1.1 cupom nominal de outro afiliado é proibido.
+  shopee: {
+    ...SEM_REGRA,
+    nomeNaArte: false,
+    avisoCupom: 'Regra da Shopee: use só cupom da própria loja ou o cupom nominal dela. Cupom de outro afiliado é proibido.',
+  },
   magalu: SEM_REGRA,
   shein: SEM_REGRA,
 };
@@ -61,6 +71,8 @@ export interface Calculo {
   verPreco: string | null;
   /** Declaração obrigatória da loja (vai na arte e no texto). */
   declaracao: string | null;
+  /** Nome da loja no rodapé da arte; null quando a loja não deixa. */
+  lojaNaArte: string | null;
 }
 
 const centavos = (v: number) => Math.round(v * 100);
@@ -89,7 +101,7 @@ export function calcularOferta(d: DadosOferta): Calculo {
     : semPreco
       ? (cupom ? `${semPreco} e use o cupom ${cupom}` : semPreco)
       : cupom ? `Com o cupom ${cupom}` : null;
-  return { nome: limparNome(d.nome), loja: NOME_LOJA[d.loja], preco, anterior, desconto, cupom, linhaPreco, verPreco: preco ? null : semPreco, declaracao: regra.declaracao };
+  return { nome: limparNome(d.nome), loja: NOME_LOJA[d.loja], preco, anterior, desconto, cupom, linhaPreco, verPreco: preco ? null : semPreco, declaracao: regra.declaracao, lojaNaArte: regra.nomeNaArte ? NOME_LOJA[d.loja] : null };
 }
 
 /** Espaço comum (o Intl usa espaço especial entre "R$" e o número, que alguns apps mostram estranho). */

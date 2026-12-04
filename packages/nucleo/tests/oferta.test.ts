@@ -123,3 +123,13 @@ describe('regras das lojas (Amazon)', () => {
     }
   });
 });
+
+describe('regras das lojas (Shopee)', () => {
+  it('sem nome da Shopee na arte e com aviso de cupom; preço continua', () => {
+    const c = calcularOferta({ ...base, loja: 'shopee' });
+    expect(c.lojaNaArte).toBeNull();
+    expect(c.preco).not.toBeNull();
+    expect(REGRAS_LOJA.shopee.avisoCupom).toMatch(/Cupom de outro afiliado é proibido/);
+    expect(calcularOferta({ ...base, loja: 'magalu' }).lojaNaArte).toBe('Magalu');
+  });
+});

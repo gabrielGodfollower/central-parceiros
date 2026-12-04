@@ -650,6 +650,12 @@ describe('Nova oferta: arte e texto', () => {
     expect(texto).toContain('Como participante do Programa de Associados da Amazon, sou remunerado pelas compras qualificadas efetuadas');
   });
 
+  it('Shopee: avisa que cupom de outro afiliado é proibido', async () => {
+    await abrirLogado(undefined, servicosFalsos({ dados: { shopee: { app_id: '18300000000' } } }));
+    await lerLink('https://shopee.com.br/Fone-i.123.456');
+    expect(await screen.findByText(/Cupom de outro afiliado é proibido/)).toBeTruthy();
+  });
+
   it('nas outras lojas não aparece aviso de regra de preço', async () => {
     await abrirLogado(undefined, servicosFalsos({ dados: DADOS_ML }));
     await preencherProduto();
