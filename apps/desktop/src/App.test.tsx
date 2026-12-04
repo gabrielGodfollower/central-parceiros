@@ -523,21 +523,21 @@ describe('Nova oferta: link do canal', () => {
     expect(await painelCanal().findByText(/só funciona no programa instalado/)).toBeTruthy();
   });
 
-  it('Shopee no programa: pede o link à API com canal e código nos sub_ids', async () => {
+  it('Shopee no programa: link direto da API, com canal e código da publicação nos sub_ids', async () => {
     const servicos = servicosFalsos({ dados: { shopee: { app_id: '18300000000' } }, disponivel: true, segredo: true });
     await abrirLogado(undefined, servicos);
     await lerLink('https://shopee.com.br/Fone-i.123.456?sp_atk=x');
     fireEvent.change(screen.getByLabelText('Nome do produto'), { target: { value: 'Fone' } });
     fireEvent.click(await painelCanal().findByRole('button', { name: 'Gerar link do Stories' }));
     const campo = (await painelCanal().findByLabelText('Link do Stories')) as HTMLInputElement;
-    const slug = campo.value.split('/').pop()!;
-    expect(servicos.ponte.shopeeLinkCurto).toHaveBeenCalledWith(PERFIL.id, '18300000000', 'https://shopee.com.br/Fone-i.123.456', [
-      'stories',
-      slug.replace('-', ''),
-    ]);
+    expect(campo.value).toBe('https://s.shopee.com.br/AbC123');
+    const subIds = (servicos.ponte.shopeeLinkCurto.mock.lastCall as unknown as [string, string, string, string[]])[3];
+    expect(servicos.ponte.shopeeLinkCurto).toHaveBeenCalledWith(PERFIL.id, '18300000000', 'https://shopee.com.br/Fone-i.123.456', subIds);
+    expect(subIds[0]).toBe('stories');
+    expect(subIds[1]).toMatch(/^[a-z2-9]{5}st$/);
     expect(servicos.banco.criarLink).toHaveBeenCalledWith(
       PERFIL,
-      expect.objectContaining({ urlAfiliada: 'https://s.shopee.com.br/AbC123', idLoja: `stories-${slug.replace('-', '')}` }),
+      expect.objectContaining({ modo: 'direto', slug: null, urlAfiliada: 'https://s.shopee.com.br/AbC123', idLoja: subIds.join('-') }),
     );
   });
 
@@ -632,6 +632,34 @@ describe('Nova oferta: arte e texto', () => {
     await waitFor(() => expect(ultimaArte(servicos).frase).toBe('Uso todo dia'));
     expect(ultimaArte(servicos)).toMatchObject({ formato: 'story', modelo: 'estudio', cabecalho: 'Ofertas da @parceira', imagem: null, calculo: CALCULO });
     expect(painelCanal().getByText('R$ 189,90 com o cupom FONE10 · 36% OFF · Mercado Livre')).toBeTruthy();
+  });
+
+  it('Amazon: avisa a regra, tira preço e selo da arte e do texto e põe a declaração', async () => {
+    const servicos = servicosFalsos({ dados: { amazon: { tag: 'suatag-20' } } });
+    await abrirLogado(undefined, servicos);
+    await preencherProduto({ link: 'https://www.amazon.com.br/Fone/dp/B0TESTE123' });
+    expect(screen.getByText(/Regra da Amazon: preço digitado não pode ir para a arte nem para o texto/)).toBeTruthy();
+    expect(painelCanal().getByText(/Regra da Amazon: não use foto copiada do site/)).toBeTruthy();
+    const arte = await screen.findByRole('img', { name: /Fone Bluetooth/ });
+    expect(arte.getAttribute('alt')).not.toMatch(/R\$|OFF/);
+    await waitFor(() => expect(ultimaArte(servicos).calculo).toMatchObject({ preco: null, desconto: null, verPreco: 'Veja o preço na Amazon' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'WhatsApp' }));
+    const texto = (painelCanal().getByLabelText('Texto do WhatsApp') as HTMLTextAreaElement).value;
+    expect(texto).not.toMatch(/R\$/);
+    expect(texto).toContain('Veja o preço na Amazon e use o cupom *FONE10*');
+    expect(texto).toContain('Como participante do Programa de Associados da Amazon, sou remunerado pelas compras qualificadas efetuadas');
+  });
+
+  it('Shopee: avisa que cupom de outro afiliado é proibido', async () => {
+    await abrirLogado(undefined, servicosFalsos({ dados: { shopee: { app_id: '18300000000' } } }));
+    await lerLink('https://shopee.com.br/Fone-i.123.456');
+    expect(await screen.findByText(/Cupom de outro afiliado é proibido/)).toBeTruthy();
+  });
+
+  it('nas outras lojas não aparece aviso de regra de preço', async () => {
+    await abrirLogado(undefined, servicosFalsos({ dados: DADOS_ML }));
+    await preencherProduto();
+    expect(screen.queryByText(/Regra da/)).toBeNull();
   });
 
   it('modelo Editorial e as abas de WhatsApp e Telegram usam a arte de feed, sem a frase', async () => {

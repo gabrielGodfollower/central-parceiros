@@ -145,3 +145,39 @@ describe('arquivos que vão junto com o programa', () => {
     expect(yogaDoPacote().equals(Buffer.from(embutidos[0]!, 'base64'))).toBe(true);
   });
 });
+
+describe('regras da Amazon na arte', () => {
+  const amazon = calcularOferta({ nome: 'Air fryer 4 litros antiaderente', loja: 'amazon', preco: 279.9, precoAnterior: 399.9, cupom: 'CASA10' });
+
+  it.each(['story', 'feed'] as const)('%s: sem preço nem selo, com "Veja o preço" e a declaração', (formato) => {
+    const textos = textosDaArte(montarArte(dados({ formato, calculo: amazon })));
+    const tudo = textos.join(' | ');
+    expect(tudo).not.toMatch(/R\$/);
+    expect(tudo).not.toMatch(/OFF/);
+    expect(textos).toContain('Veja o preço na Amazon');
+    expect(textos).toContain('Como participante do Programa de Associados da Amazon, sou remunerado pelas compras qualificadas efetuadas');
+    expect(tudo).toContain(SELO_PUBLICIDADE);
+  });
+
+  it.each([
+    ['story', 'estudio'],
+    ['feed', 'editorial'],
+  ] as const)('%s %s da Amazon sai no tamanho certo', async (formato, modelo) => {
+    const png = await gerarPng(dados({ formato, modelo, calculo: amazon }), fontes);
+    expect(tamanhoDoPng(png)).toEqual(TAMANHOS[formato]);
+    const saida = process.env.ARTE_SAIDA;
+    if (saida) {
+      mkdirSync(saida, { recursive: true });
+      writeFileSync(`${saida}/amazon-${formato}-${modelo}.png`, png);
+    }
+  });
+});
+
+describe('regra da Shopee na arte', () => {
+  it.each(['story', 'feed'] as const)('%s: rodapé sem o nome da Shopee', (formato) => {
+    const shopee = calcularOferta({ nome: 'Kit 3 camisetas', loja: 'shopee', preco: 59.9, precoAnterior: 89.9, cupom: null });
+    const textos = textosDaArte(montarArte(dados({ formato, calculo: shopee })));
+    expect(textos).toContain(SELO_PUBLICIDADE);
+    expect(textos.join(' | ')).not.toMatch(/Shopee/i);
+  });
+});

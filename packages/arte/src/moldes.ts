@@ -141,8 +141,21 @@ function linhaCupom(cupom: string, t: (typeof TEMAS)[Modelo], tam: number): No {
   );
 }
 
+/** Identificação de publicidade e, quando a loja exige (Amazon), a declaração dela logo abaixo. */
 function rodape(d: DadosArte, t: (typeof TEMAS)[Modelo], tam: number): No {
-  return h('div', { fontFamily: 'Outfit', fontWeight: 500, fontSize: tam, color: t.publicidade }, `${SELO_PUBLICIDADE} · ${d.calculo.loja}`);
+  const selo = h('div', { fontFamily: 'Outfit', fontWeight: 500, fontSize: tam, color: t.publicidade }, d.calculo.lojaNaArte ? `${SELO_PUBLICIDADE} · ${d.calculo.lojaNaArte}` : SELO_PUBLICIDADE);
+  if (!d.calculo.declaracao) return selo;
+  return h(
+    'div',
+    { flexDirection: 'column', gap: Math.round(tam * 0.3) },
+    selo,
+    h('div', { fontFamily: 'Outfit', fontWeight: 500, fontSize: Math.round(tam * 0.8), lineHeight: 1.3, color: t.publicidade, display: 'block' }, d.calculo.declaracao),
+  );
+}
+
+/** "Veja o preço na Amazon": no lugar do preço quando a loja não deixa mostrar preço digitado. */
+function verPreco(texto: string, t: (typeof TEMAS)[Modelo], tam: number, topo: number): No {
+  return h('div', { marginTop: topo, fontFamily: 'Outfit', fontWeight: 700, fontSize: tam, lineHeight: 1.15, color: t.preco }, texto);
 }
 
 function cabecalho(d: DadosArte, t: (typeof TEMAS)[Modelo], tam: number, seloTam: number): No {
@@ -171,6 +184,7 @@ function story(d: DadosArte): No {
     comFrase && h('div', { marginTop: 14, fontWeight: 500, fontSize: 36, lineHeight: 1.3, color: t.apoio, display: 'block', lineClamp: 2 }, `“${encurtar(d.frase!, 120)}”`),
     c.anterior && h('div', { marginTop: 22, fontWeight: 500, fontSize: 40, color: t.apoio, textDecoration: 'line-through' }, c.anterior),
     c.preco && h('div', { marginTop: c.anterior ? 0 : 22, fontFamily: 'Teko', fontWeight: 500, fontSize: tamanhoPreco(c.preco, 176), lineHeight: 1, color: t.preco, paddingTop: 14 }, c.preco),
+    c.verPreco && verPreco(c.verPreco, t, 56, 26),
     c.cupom && h('div', { marginTop: 6 }, linhaCupom(c.cupom, t, 40)),
     // Área livre para o adesivo do link (o Instagram coloca por cima; nada é desenhado aqui).
     h('div', { flexGrow: 1 }),
@@ -199,6 +213,7 @@ function feed(d: DadosArte): No {
         h('div', { fontWeight: 700, fontSize: tamTitulo, lineHeight: 1.15, color: t.texto, display: 'block', lineClamp: 4 }, titulo),
         c.anterior && h('div', { marginTop: 26, fontWeight: 500, fontSize: 34, color: t.apoio, textDecoration: 'line-through' }, c.anterior),
         c.preco && h('div', { marginTop: c.anterior ? 0 : 26, fontFamily: 'Teko', fontWeight: 500, fontSize: tamanhoPreco(c.preco, 132), lineHeight: 1, color: t.preco, paddingTop: 10 }, c.preco),
+        c.verPreco && verPreco(c.verPreco, t, 40, 28),
         c.cupom && h('div', { marginTop: 6 }, linhaCupom(c.cupom, t, 32)),
       ),
     ),

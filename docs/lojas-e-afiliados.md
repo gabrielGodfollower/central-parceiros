@@ -1,5 +1,7 @@
 # Lojas e afiliados
 
+Regras de cada loja para quem opera as contas dela: `docs/regras-das-lojas.md`.
+
 Tudo já funciona sem conta de afiliado: o programa lê o link, limpa o afiliado de outra pessoa e mostra o que falta.
 Quando vocês tiverem as contas, é só preencher **Configurações → Lojas e afiliados** (por perfil). Nada de código.
 
@@ -10,7 +12,7 @@ Quando vocês tiverem as contas, é só preencher **Configurações → Lojas e 
 | **Amazon** | Tag de associado (ex.: `suatag-20`). Opcional: uma tag por canal | Associados Amazon, no topo do site. Tags extras em "Gerenciar IDs de rastreamento" | **Direto** na Amazon: `amazon.com.br/dp/CODIGO?tag=SUA-TAG`. A Amazon pede que o público veja que vai para a Amazon, então não passa pelo link curto. Cliques e vendas por canal aparecem no relatório da Amazon (por isso a tag por canal) |
 | **Mercado Livre** | Etiqueta (`matt_word`) e ID da ferramenta (`matt_tool`). Opcional: uma etiqueta por canal | Gere um link no portal de afiliados e abra o link longo: copie o que vem depois de `matt_word=` e `matt_tool=`. Etiquetas extras são criadas no painel do Mercado Livre | **Direto** no Mercado Livre: produto com os seus `matt_word`/`matt_tool`. Segundo os guias, os termos proíbem encurtar o link ou esconder que ele leva ao Mercado Livre, então não passa pelo link curto. Cliques e vendas por canal aparecem no painel do Mercado Livre (por isso a etiqueta por canal) |
 | **Magalu** | `promoter_id` e `partner_id` | Gere um link de produto no Parceiro Magalu e copie os dois valores | Link curto → produto no formato do portal, com os seus códigos |
-| **Shopee** | App ID da API + senha da API (Secret) | Portal de afiliados da Shopee → Open API. O acesso é pedido à Shopee e pode levar alguns dias | Link curto → link oficial `s.shopee.com.br/...` gerado pela API, com o canal e o código do link curto nos sub_ids (aparecem no relatório de conversões da Shopee) |
+| **Shopee** | App ID da API + senha da API (Secret) | Portal de afiliados da Shopee → Open API. O acesso é pedido à Shopee e pode levar alguns dias | **Direto**: link oficial `s.shopee.com.br/...` gerado pela API, com o canal e um código da publicação nos sub_ids (aparecem no relatório de conversões da Shopee). Os termos da Shopee (2.2 e 4.4) pedem o link de afiliado sem alteração e visível, então não passa pelo link curto |
 | **Shein** | Nada | Não há o que cadastrar: o link de afiliado só sai do painel da Shein | Link curto → o link do painel dela (`shein.top/...`, `onelink.shein.com/...` ou `br.shein.com/...?url_from=...`), exatamente como foi colado |
 
 A senha da API da Shopee fica **só no Cofre do Windows** do computador onde foi digitada (Gerenciador de Credenciais,
@@ -20,8 +22,8 @@ Shopee é o lado Rust do programa. Em outro computador, digite de novo.
 ## Enquanto a API da Shopee não sai
 
 Gere o link no portal de afiliados da Shopee, cole na **Nova oferta**, clique em **Ler produto** e marque
-"O link que colei já é o meu link de afiliado". O programa usa o link como está, dentro do link curto (os cliques
-continuam contados por canal). Vale para qualquer loja.
+"O link que colei já é o meu link de afiliado". O programa usa o link como está (na Shopee, na Amazon e no Mercado
+Livre vai direto; nas outras, dentro do link curto). Vale para qualquer loja.
 
 ## Shein: o link vem do painel
 

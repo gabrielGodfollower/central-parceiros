@@ -1,7 +1,7 @@
 import type { DadosArte, Imagem } from '@central/arte';
 import { DA_LOJA, NOME_CANAL, NOME_LOJA, type CanalTipo } from '@central/contratos';
 import { ADAPTADORES, linkComoEsta, lojaConfigurada, type DadosPorLoja } from '@central/lojas';
-import { LINK_PENDENTE, SELO_PUBLICIDADE, calcularOferta, lerPreco, nomeDeArquivo, textoTelegram, textoWhatsApp } from '@central/nucleo';
+import { LINK_PENDENTE, REGRAS_LOJA, SELO_PUBLICIDADE, calcularOferta, lerPreco, nomeDeArquivo, textoTelegram, textoWhatsApp } from '@central/nucleo';
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { Cabecalho } from '../componentes/Cabecalho.tsx';
 import { Dialogo } from '../componentes/Dialogo.tsx';
@@ -147,6 +147,8 @@ export function NovaOferta(props: {
   const preco = lerPreco(precoTexto);
   const precoAntes = lerPreco(precoAntesTexto);
   const lido = leitura?.ok ? leitura : null;
+  // O que foi divulgado: na Amazon o preço digitado não sai na arte nem no texto, então não é gravado como divulgado.
+  const precoDivulgado = preco.ok && (!lido || REGRAS_LOJA[lido.loja].mostraPreco) ? preco.valor : null;
   // Shein: o link de afiliado só sai do painel da loja, então vale sempre o link colado.
   const usarColado = comoEsta || (!!lido && !!ADAPTADORES[lido.loja].soLinkColado);
   const gerado = gerados[aba];
@@ -443,7 +445,7 @@ export function NovaOferta(props: {
       canal,
       destinoIds: alvos.map((d) => d.id),
       texto,
-      preco: preco.ok ? preco.valor : null,
+      preco: precoDivulgado,
       cupom: cupom.trim() || null,
     });
     setRegistros((r) => ({ ...r, [canal]: { linkId: link.id, nomes: alvos.map((d) => d.nome) } }));
@@ -552,7 +554,7 @@ export function NovaOferta(props: {
     setOcupado('telegram');
     setAviso(null);
     const legenda = legendaTelegram;
-    const base = { ofertaId: link.ofertaId, linkId: link.id, canal: 'telegram' as const, texto: legenda, preco: preco.ok ? preco.valor : null, cupom: cupom.trim() || null };
+    const base = { ofertaId: link.ofertaId, linkId: link.id, canal: 'telegram' as const, texto: legenda, preco: precoDivulgado, cupom: cupom.trim() || null };
     const saiu: string[] = [];
     const problemas: string[] = [];
     let incerto: string | null = null;
@@ -653,6 +655,17 @@ export function NovaOferta(props: {
               Cupom
               <input value={cupom} maxLength={60} spellCheck={false} placeholder="Opcional" onChange={(e) => mudarProduto(() => setCupom(e.target.value))} />
             </label>
+            {REGRAS_LOJA[lido.loja].avisoCupom && (
+              <small className="resultado aviso aviso-regra" role="note">
+                {REGRAS_LOJA[lido.loja].avisoCupom}
+              </small>
+            )}
+            {!REGRAS_LOJA[lido.loja].mostraPreco && (
+              <small className="resultado aviso aviso-regra" role="note">
+                Regra da {NOME_LOJA[lido.loja]}: preço digitado não pode ir para a arte nem para o texto (o preço muda e só vale o
+                que a própria loja mostra). No lugar entra "{REGRAS_LOJA[lido.loja].verPreco}". O preço fica guardado só para os seus números.
+              </small>
+            )}
           </div>
         )}
       </LerLink>
@@ -691,6 +704,7 @@ export function NovaOferta(props: {
             </div>
             {lido && (
               <FotoProduto
+                fotoPropria={REGRAS_LOJA[lido.loja].fotoPropria ? NOME_LOJA[lido.loja] : null}
                 temFoto={!!imagem}
                 lendo={lendoFoto}
                 erro={erroFoto}
@@ -1101,7 +1115,7 @@ export function NovaOferta(props: {
   );
 }
 
-function FotoProduto(props: { temFoto: boolean; lendo: boolean; erro: string | null; aoEscolher: (f: File) => void; aoRemover: () => void }) {
+function FotoProduto(props: { fotoPropria: string | null; temFoto: boolean; lendo: boolean; erro: string | null; aoEscolher: (f: File) => void; aoRemover: () => void }) {
   const entrada = useRef<HTMLInputElement>(null);
   return (
     <div className="foto-produto">
@@ -1115,7 +1129,14 @@ function FotoProduto(props: { temFoto: boolean; lendo: boolean; erro: string | n
           </button>
         )}
       </div>
-      <small>Ou copie a foto na página da loja e cole aqui com Ctrl+V, ou arraste o arquivo para esta tela.</small>
+      {props.fotoPropria ? (
+        <small className="resultado aviso" role="note">
+          Regra da {props.fotoPropria}: não use foto copiada do site ou do app da loja. Use uma foto sua do produto (cole com
+          Ctrl+V, arraste o arquivo ou escolha) ou publique sem foto.
+        </small>
+      ) : (
+        <small>Ou copie a foto na página da loja e cole aqui com Ctrl+V, ou arraste o arquivo para esta tela.</small>
+      )}
       <input
         ref={entrada}
         type="file"
