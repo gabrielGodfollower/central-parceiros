@@ -531,7 +531,7 @@ describe('Nova oferta: link do canal', () => {
     fireEvent.click(await painelCanal().findByRole('button', { name: 'Gerar link do Stories' }));
     const campo = (await painelCanal().findByLabelText('Link do Stories')) as HTMLInputElement;
     expect(campo.value).toBe('https://s.shopee.com.br/AbC123');
-    const subIds = servicos.ponte.shopeeLinkCurto.mock.lastCall![3] as string[];
+    const subIds = (servicos.ponte.shopeeLinkCurto.mock.lastCall as unknown as [string, string, string, string[]])[3];
     expect(servicos.ponte.shopeeLinkCurto).toHaveBeenCalledWith(PERFIL.id, '18300000000', 'https://shopee.com.br/Fone-i.123.456', subIds);
     expect(subIds[0]).toBe('stories');
     expect(subIds[1]).toMatch(/^[a-z2-9]{5}st$/);
