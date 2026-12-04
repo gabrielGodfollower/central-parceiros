@@ -175,6 +175,24 @@ export function bancoDemo(agora: () => Date = () => new Date()): Banco {
       const x = d.destinos.find((y) => y.id === idDestino);
       if (x) x.ativo = false;
     },
+    async ligarBot(_perfil, idDestino, chat) {
+      const x = d.destinos.find((y) => y.id === idDestino && y.tipo === 'telegram');
+      if (x) x.chat = chat;
+    },
+    async registrarEnvio(_perfil, e) {
+      const instante = agora().toISOString();
+      d.publicacoes.push({
+        id: novoId('pub'),
+        ofertaId: e.ofertaId,
+        destinoId: e.destinoId,
+        linkId: e.linkId,
+        canal: e.canal,
+        situacao: e.situacao,
+        publicadoEm: e.situacao === 'falhou' ? null : instante,
+        criadoEm: instante,
+        erro: e.erro,
+      });
+    },
     async registrarPublicacoes(_perfil, p) {
       const instante = agora().toISOString();
       for (const destinoId of p.destinoIds) {
@@ -203,6 +221,18 @@ export function ponteDemo(real: Ponte): Ponte {
     apagarSegredo: async () => {},
     salvarArte: (nome, png) => real.salvarArte(nome, png),
     mostrarArte: (arquivo) => real.mostrarArte(arquivo),
+    // Bot do Telegram: nada de simular envio. Na demonstração ele fica desligado.
+    telegramGravarToken: async () => {
+      throw new Error(SO_NO_REAL);
+    },
+    telegramTokenExiste: async () => false,
+    telegramApagarToken: async () => {},
+    telegramConferir: async () => {
+      throw new Error(SO_NO_REAL);
+    },
+    telegramPublicar: async () => {
+      throw new Error(SO_NO_REAL);
+    },
   };
 }
 

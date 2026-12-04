@@ -39,6 +39,33 @@ export interface PublicacaoNova {
   cupom: string | null;
 }
 
+/** Resultado de um envio pelo bot do Telegram, gravado como publicação do destino. */
+export interface EnvioRegistro {
+  ofertaId: string;
+  linkId: string;
+  canal: CanalTipo;
+  destinoId: string;
+  texto: string | null;
+  preco: number | null;
+  cupom: string | null;
+  situacao: 'publicado' | 'envio_incerto' | 'falhou';
+  mensagemId: string | null;
+  erro: string | null;
+}
+
+/** O que o bot pode fazer no canal (conferido no Telegram, sem o token voltar para a tela). */
+export interface StatusBot {
+  bot: string;
+  canal: string;
+  canalPublico: string | null;
+  administrador: boolean;
+  podePublicar: boolean;
+}
+
+export type EnvioTelegram =
+  | { resultado: 'publicado'; mensagem: number; endereco: string | null }
+  | { resultado: 'incerto'; motivo: string };
+
 export interface Banco {
   carregarAfiliados(perfilId: string): Promise<DadosPorLoja>;
   salvarAfiliados(perfil: Perfil, loja: LojaId, dados: DadosLoja): Promise<void>;
@@ -52,6 +79,10 @@ export interface Banco {
   desativarDestino(perfil: Perfil, id: string): Promise<void>;
   /** Grava "Envio confirmado" em cada destino marcado. */
   registrarPublicacoes(perfil: Perfil, p: PublicacaoNova): Promise<void>;
+  /** Liga (canal) ou desliga (null) o bot do Telegram num destino. O token nunca vai para o banco. */
+  ligarBot(perfil: Perfil, destinoId: string, chat: string | null): Promise<void>;
+  /** Grava o resultado de um envio pelo bot (publicado, incerto ou falhou). */
+  registrarEnvio(perfil: Perfil, e: EnvioRegistro): Promise<void>;
 }
 
 /** Comandos do lado Rust. Fora do programa (navegador, testes) `disponivel` é false. */
@@ -66,6 +97,14 @@ export interface Ponte {
   salvarArte(nome: string, png: Uint8Array<ArrayBuffer>): Promise<ArteSalva>;
   /** Abre a pasta com a arte selecionada. */
   mostrarArte(arquivo: string): Promise<void>;
+  /** Token do bot do Telegram no Cofre, por perfil: grava, pergunta e apaga (não lê de volta). */
+  telegramGravarToken(perfilId: string, token: string): Promise<void>;
+  telegramTokenExiste(perfilId: string): Promise<boolean>;
+  telegramApagarToken(perfilId: string): Promise<void>;
+  /** Confere bot e canal. Devolve o @ do canal já arrumado (t.me/x vira @x). */
+  telegramConferir(perfilId: string, canal: string): Promise<{ canal: string; status: StatusBot }>;
+  /** Publica a arte com a legenda no canal pelo bot oficial. */
+  telegramPublicar(perfilId: string, canal: string, legenda: string, png: Uint8Array<ArrayBuffer>): Promise<EnvioTelegram>;
 }
 
 export interface ArteSalva {
@@ -151,7 +190,7 @@ export const bancoSupabase: Banco = {
     const [ofertas, links, destinos, publicacoes, cliques] = await Promise.all([
       db.from('ofertas').select('id, nome, loja_id, preco, preco_anterior, cupom, criado_em').eq('perfil_id', perfilId).order('criado_em', { ascending: false }).limit(500),
       db.from('links').select('id, oferta_id, canal, modo, slug, url_afiliada, criado_em').eq('perfil_id', perfilId).order('criado_em', { ascending: false }).limit(2000),
-      db.from('destinos').select('id, tipo, nome, ativo').eq('perfil_id', perfilId).order('criado_em'),
+      db.from('destinos').select('id, tipo, nome, ativo, config').eq('perfil_id', perfilId).order('criado_em'),
       db.from('publicacoes').select('id, oferta_id, destino_id, link_id, canal, situacao, publicado_em, criado_em, erro').eq('perfil_id', perfilId).order('criado_em', { ascending: false }).limit(500),
       db.from('cliques').select('link_id, ocorrido_em').eq('perfil_id', perfilId).eq('tipo', 'valido').gte('ocorrido_em', desde.toISOString()).limit(20000),
     ]);
@@ -174,7 +213,7 @@ export const bancoSupabase: Banco = {
     };
   },
   async listarDestinos(perfilId) {
-    const { data, error } = await clienteSupabase().from('destinos').select('id, tipo, nome, ativo').eq('perfil_id', perfilId).order('criado_em');
+    const { data, error } = await clienteSupabase().from('destinos').select('id, tipo, nome, ativo, config').eq('perfil_id', perfilId).order('criado_em');
     if (error) throw falha(error);
     return (data ?? []).map(destinoDaLinha);
   },
@@ -182,7 +221,7 @@ export const bancoSupabase: Banco = {
     const { data, error } = await clienteSupabase()
       .from('destinos')
       .insert({ organizacao_id: perfil.organizacaoId, perfil_id: perfil.id, tipo, nome: nome.trim() })
-      .select('id, tipo, nome, ativo')
+      .select('id, tipo, nome, ativo, config')
       .single();
     if (error || !data) throw falha(error);
     return destinoDaLinha(data);
@@ -214,10 +253,52 @@ export const bancoSupabase: Banco = {
     );
     if (error) throw falha(error);
   },
+  async ligarBot(perfil, destinoId, chat) {
+    const { error } = await clienteSupabase()
+      .from('destinos')
+      .update({ config: chat ? { chat } : {} })
+      .eq('id', destinoId)
+      .eq('perfil_id', perfil.id)
+      .eq('tipo', 'telegram');
+    if (error) throw falha(error);
+  },
+  async registrarEnvio(perfil, e) {
+    const agora = new Date().toISOString();
+    const { error } = await clienteSupabase()
+      .from('publicacoes')
+      .insert({
+        organizacao_id: perfil.organizacaoId,
+        perfil_id: perfil.id,
+        oferta_id: e.ofertaId,
+        destino_id: e.destinoId,
+        canal: e.canal,
+        link_id: e.linkId,
+        texto_final: e.texto,
+        preco_divulgado: e.preco,
+        cupom_divulgado: e.cupom,
+        situacao: e.situacao,
+        mensagem_externa_id: e.mensagemId,
+        erro: e.erro,
+        publicado_em: e.situacao === 'falhou' ? null : agora,
+      });
+    if (error) throw falha(error);
+  },
 };
 
-function destinoDaLinha(d: { id: string; tipo: string; nome: string; ativo: boolean }): DestinoLinha {
-  return { id: d.id, tipo: d.tipo as CanalTipo, nome: d.nome, ativo: d.ativo };
+function destinoDaLinha(d: { id: string; tipo: string; nome: string; ativo: boolean; config?: unknown }): DestinoLinha {
+  const config = d.config && typeof d.config === 'object' ? (d.config as Record<string, unknown>) : {};
+  const chat = typeof config.chat === 'string' && config.chat ? config.chat : null;
+  return { id: d.id, tipo: d.tipo as CanalTipo, nome: d.nome, ativo: d.ativo, chat };
+}
+
+/** Pedido cru para o lado Rust: 4 bytes com o tamanho do JSON, o JSON (perfil, canal, legenda) e o PNG. */
+export function montarPedidoTelegram(dados: { perfil: string; canal: string; legenda: string }, png: Uint8Array): Uint8Array<ArrayBuffer> {
+  const json = new TextEncoder().encode(JSON.stringify(dados));
+  const corpo = new Uint8Array(new ArrayBuffer(4 + json.length + png.length));
+  new DataView(corpo.buffer).setUint32(0, json.length);
+  corpo.set(json, 4);
+  corpo.set(png, 4 + json.length);
+  return corpo;
 }
 
 const FORA_DO_PROGRAMA = 'Isso só funciona dentro do programa instalado.';
@@ -244,6 +325,15 @@ export const ponteTauri: Ponte = {
   // O PNG vai cru (sem virar JSON); o nome vai no cabeçalho.
   salvarArte: (nome, png) => chamar<ArteSalva>('salvar_arte', png, { headers: { nome } }),
   mostrarArte: (arquivo) => chamar<void>('mostrar_arte', { arquivo }),
+  telegramGravarToken: (perfil, token) => chamar<void>('telegram_gravar_token', { perfil, token }),
+  telegramTokenExiste: async (perfil) => (isTauri() ? chamar<boolean>('telegram_token_existe', { perfil }) : false),
+  telegramApagarToken: (perfil) => chamar<void>('telegram_apagar_token', { perfil }),
+  telegramConferir: async (perfil, canal) => {
+    const [arrumado, status] = await chamar<[string, StatusBot]>('telegram_conferir', { perfil, canal });
+    return { canal: arrumado, status };
+  },
+  telegramPublicar: (perfil, canal, legenda, png) =>
+    chamar<EnvioTelegram>('telegram_publicar', montarPedidoTelegram({ perfil, canal, legenda }, png)),
 };
 
 export const servicosReais: Servicos = { banco: bancoSupabase, ponte: ponteTauri, arte: arteReal, celular: celularSupabase };

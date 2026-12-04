@@ -5,6 +5,7 @@ use tauri::Manager;
 pub mod arte;
 pub mod cofre;
 pub mod lojas;
+pub mod telegram;
 
 /// O que a tela mostra no topo: versão do programa e sistema operacional.
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -104,6 +105,61 @@ async fn abrir_link_encurtado(url: String) -> Result<String, String> {
         .map_err(|e| e.to_string())?
 }
 
+/// Token do bot do Telegram, guardado no Cofre por perfil. Como a senha da Shopee: a tela grava,
+/// pergunta se existe e apaga, mas não lê de volta.
+#[tauri::command]
+fn telegram_gravar_token(perfil: String, token: String) -> Result<(), String> {
+    let token = token.trim();
+    if !telegram::token_valido(token) {
+        return Err("Esse não parece um token do @BotFather (ex.: 123456789:AA...).".into());
+    }
+    cofre::gravar(&mut cofre::CofreDoSistema, &telegram::nome_segredo(&perfil)?, token)
+}
+
+#[tauri::command]
+fn telegram_token_existe(perfil: String) -> Result<bool, String> {
+    Ok(cofre::ler(&cofre::CofreDoSistema, &telegram::nome_segredo(&perfil)?)?.is_some())
+}
+
+#[tauri::command]
+fn telegram_apagar_token(perfil: String) -> Result<(), String> {
+    cofre::apagar(&mut cofre::CofreDoSistema, &telegram::nome_segredo(&perfil)?)
+}
+
+fn token_do_cofre(perfil: &str) -> Result<String, String> {
+    cofre::ler(&cofre::CofreDoSistema, &telegram::nome_segredo(perfil)?)?
+        .ok_or_else(|| "O bot do Telegram não está ligado neste computador. Ligue em Canais.".to_string())
+}
+
+/// Confere o bot e o canal: devolve o @ normalizado e o que o bot pode fazer lá.
+#[tauri::command]
+async fn telegram_conferir(perfil: String, canal: String) -> Result<(String, telegram::StatusBot), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let canal = telegram::normalizar_canal(&canal)?;
+        let status = telegram::conferir(&token_do_cofre(&perfil)?, &canal)?;
+        Ok((canal, status))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Publica a arte no canal. Perfil, canal e legenda vêm em JSON na frente do PNG, no mesmo pedido cru
+/// (a legenda tem emoji e quebra de linha, que não cabem num cabeçalho).
+#[tauri::command]
+async fn telegram_publicar(request: tauri::ipc::Request<'_>) -> Result<telegram::Envio, String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("A arte não chegou como PNG.".into());
+    };
+    let (pedido, png) = telegram::separar_pedido(bytes)?;
+    let canal = telegram::normalizar_canal(&pedido.canal)?;
+    let png = png.to_vec();
+    tauri::async_runtime::spawn_blocking(move || {
+        telegram::publicar(&token_do_cofre(&pedido.perfil)?, &canal, &pedido.legenda, &png)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Pasta das artes: Imagens\Vitrine Studio (ou Documentos, se o Windows não tiver a pasta Imagens).
 fn pasta_das_artes(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     let base = app
@@ -200,7 +256,12 @@ pub fn run() {
             shopee_link_curto,
             abrir_link_encurtado,
             salvar_arte,
-            mostrar_arte
+            mostrar_arte,
+            telegram_gravar_token,
+            telegram_token_existe,
+            telegram_apagar_token,
+            telegram_conferir,
+            telegram_publicar
         ])
         .run(tauri::generate_context!())
         .expect("erro ao abrir o Central Parceiros");

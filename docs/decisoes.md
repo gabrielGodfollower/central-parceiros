@@ -66,3 +66,7 @@ Registro curto do que foi decidido e por quê. Mudança de stack só com nova en
 | 03/12/2026 | Dia contado no horário de Brasília | Clique às 23h30 de Brasília é do dia certo, não do dia seguinte em UTC. |
 | 03/12/2026 | "Já publiquei" / "Marcar onde enviei" gravam `envio_confirmado` por destino, ligados ao link gerado | Cada grupo conta separado. O programa não envia nada para WhatsApp ou Telegram: é anotação de quem publicou. Bot oficial do Telegram fica para quando o canal existir. |
 | 03/12/2026 | Remover grupo ou canal só desativa | As publicações antigas continuam com o nome e o banco não perde a ligação. |
+| 04/12/2026 | Telegram pela Bot API oficial, chamada do lado Rust; token no Cofre por perfil, sem caminho de volta para a tela | Mesmo cuidado da senha da Shopee. O banco guarda só o @ do canal. |
+| 04/12/2026 | Texto do Telegram vai como legenda da foto, sem formatação (`parse_mode`) e com limite de 1.024 caracteres conferido antes | Uma mensagem só por oferta; sem risco de o Telegram recusar por marcação quebrada. |
+| 04/12/2026 | Queda de rede depois de mandar vira "Envio incerto", não "Falhou" | Evita publicar duas vezes sem conferir o canal. |
+| 04/12/2026 | Publicar pelo bot pede confirmação e não repete com o mesmo link | Sai na hora para todo mundo; cada post tem o próprio link curto para os cliques. |

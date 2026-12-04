@@ -16,6 +16,9 @@ import './estilos/global.css';
 
 const logado = !location.search.includes('entrar');
 const configurado = location.search.includes('configurado');
+// ?bot = imita o lado Rust do bot do Telegram (só para ver as telas; o programa de verdade fala com o Telegram).
+const comBot = location.search.includes('bot');
+const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const auth: Autenticacao = {
   usuarioAtual: async () => (logado ? { id: 'x', email: 'parceira@exemplo.com' } : null),
   entrar: async () => { throw new Error('Invalid login credentials'); },
@@ -31,7 +34,7 @@ const servicos: Servicos = {
     salvarAfiliados: async () => {},
   },
   ponte: {
-    disponivel: false,
+    disponivel: comBot,
     abrirEncurtado: async () => { throw new Error('fora do programa'); },
     shopeeLinkCurto: async () => { throw new Error('fora do programa'); },
     segredoExiste: async () => false,
@@ -39,6 +42,20 @@ const servicos: Servicos = {
     apagarSegredo: async () => {},
     salvarArte: async () => { throw new Error('fora do programa'); },
     mostrarArte: async () => {},
+    telegramGravarToken: async () => { if (!comBot) throw new Error('fora do programa'); },
+    telegramTokenExiste: async () => comBot,
+    telegramApagarToken: async () => {},
+    telegramConferir: async (_p, canal) => {
+      if (!comBot) throw new Error('fora do programa');
+      await espera(500);
+      const arrumado = canal.startsWith('@') ? canal : `@${canal.replace(/^(https?:\/\/)?t\.me\//, '')}`;
+      return { canal: arrumado, status: { bot: '@vitrine_bot', canal: 'Achadinhos da José', canalPublico: arrumado, administrador: true, podePublicar: true } };
+    },
+    telegramPublicar: async () => {
+      if (!comBot) throw new Error('fora do programa');
+      await espera(700);
+      return { resultado: 'publicado', mensagem: 7, endereco: null };
+    },
   },
   arte: arteReal,
   // Não sobe nada: só devolve um endereço com a cara do de verdade para ver o QR code.
