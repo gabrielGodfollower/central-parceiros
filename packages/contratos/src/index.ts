@@ -18,6 +18,15 @@ export const NOME_LOJA: Record<LojaId, string> = {
   shein: 'Shein',
 };
 
+/** Nome com a preposição certa ("da Amazon", "do Mercado Livre"), para frases. */
+export const DA_LOJA: Record<LojaId, string> = {
+  shopee: 'da Shopee',
+  amazon: 'da Amazon',
+  mercadolivre: 'do Mercado Livre',
+  magalu: 'do Magalu',
+  shein: 'da Shein',
+};
+
 export const NOME_CANAL: Record<CanalTipo, string> = {
   telegram: 'Telegram',
   whatsapp: 'WhatsApp',

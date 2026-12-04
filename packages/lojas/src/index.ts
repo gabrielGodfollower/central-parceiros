@@ -1,7 +1,7 @@
 // Um adaptador por loja: o que a pessoa cadastra, como limpar o link e como pôr o afiliado dela.
 // Sem rede e sem segredo: a parte da Shopee que fala com a API fica no lado Rust do programa.
 
-import { LOJAS, NOME_LOJA, type LojaId } from '@central/contratos';
+import { DA_LOJA, LOJAS, NOME_LOJA, type LojaId } from '@central/contratos';
 import { detectarLoja, ehEncurtador, lerUrl } from '@central/nucleo';
 import { amazon } from './amazon.ts';
 import { magalu } from './magalu.ts';
@@ -94,3 +94,12 @@ export function linkComoEsta(texto: string, loja: LojaId): string | null {
 }
 
 export const ORDEM_LOJAS: readonly LojaId[] = LOJAS;
+
+/** Lojas com link direto (sem link curto): os cliques delas ficam só no relatório da loja. */
+export const LOJAS_DIRETAS: readonly LojaId[] = LOJAS.filter((l) => ADAPTADORES[l].modo === 'direto');
+
+/** "da Amazon e do Mercado Livre" */
+export function textoLojasDiretas(): string {
+  const nomes = LOJAS_DIRETAS.map((l) => DA_LOJA[l]);
+  return nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}` : (nomes[0] ?? '');
+}

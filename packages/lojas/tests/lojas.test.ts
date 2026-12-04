@@ -3,10 +3,12 @@ import {
   ADAPTADORES,
   lerLinkDeLoja,
   linkComoEsta,
+  LOJAS_DIRETAS,
   lojaConfigurada,
   montarLink,
   normalizarDados,
   subIdsShopee,
+  textoLojasDiretas,
   validarDados,
   type Montagem,
 } from '../src/index.ts';
@@ -99,6 +101,18 @@ describe('montarLink', () => {
     expect(m.aviso).toBeUndefined();
   });
 
+  it('Mercado Livre vai direto (sem link curto) e usa a etiqueta do canal quando existe', () => {
+    expect(ADAPTADORES.mercadolivre.modo).toBe('direto');
+    const { url } = lido('https://produto.mercadolivre.com.br/MLB-123456789-fone-_JM');
+    const dados = { etiqueta: 'suaetiqueta', ferramenta: '12345678', etiqueta_telegram: 'suaetiquetatg' };
+    expect(pronto(montarLink('mercadolivre', url, { canal: 'telegram', slug: null, dados }))).toMatchObject({
+      url: 'https://produto.mercadolivre.com.br/MLB-123456789-fone-_JM?matt_word=suaetiquetatg&matt_tool=12345678',
+      idLoja: 'suaetiquetatg',
+    });
+    expect(pronto(montarLink('mercadolivre', url, { canal: 'stories', slug: null, dados })).idLoja).toBe('suaetiqueta');
+    expect(validarDados('mercadolivre', { ...dados, etiqueta_whatsapp: 'com espaço' })).toHaveProperty('etiqueta_whatsapp');
+  });
+
   it('Mercado Livre sem código de produto avisa, mas gera', () => {
     const { url } = lido('https://www.mercadolivre.com.br/ofertas');
     const m = pronto(montarLink('mercadolivre', url, { canal: 'stories', slug: 'abcde-st', dados: { etiqueta: 'x1', ferramenta: '12' } }));
@@ -162,6 +176,8 @@ describe('dados de afiliado (Configurações)', () => {
     }
     expect(ADAPTADORES.shopee.usaSegredo).toBe(true);
     expect(ADAPTADORES.amazon.modo).toBe('direto');
+    expect(LOJAS_DIRETAS).toEqual(['amazon', 'mercadolivre']);
+    expect(textoLojasDiretas()).toBe('da Amazon e do Mercado Livre');
   });
 });
 

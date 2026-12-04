@@ -1,4 +1,5 @@
 import { NOME_LOJA } from '@central/contratos';
+import { textoLojasDiretas } from '@central/lojas';
 import { useMemo, useState } from 'react';
 import { Cabecalho } from '../componentes/Cabecalho.tsx';
 import { EstadoVazio } from '../componentes/EstadoVazio.tsx';
@@ -64,8 +65,8 @@ export function Relatorios(props: { perfil: Perfil | undefined; servicos: Servic
           <section className="painel">
             <h2>Vendas e comissão</h2>
             <EstadoVazio titulo="Informadas pelas lojas">
-              Vêm dos relatórios da Shopee, Amazon, Mercado Livre, Magalu e Shein, separadas dos cliques. Os links diretos da Amazon também são
-              contados só lá.
+              Vêm dos relatórios da Shopee, Amazon, Mercado Livre, Magalu e Shein, separadas dos cliques. Os links diretos {textoLojasDiretas()}{' '}
+              também são contados só lá.
             </EstadoVazio>
           </section>
         </>

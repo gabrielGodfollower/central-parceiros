@@ -8,7 +8,7 @@ Quando vocês tiverem as contas, é só preencher **Configurações → Lojas e 
 | Loja | O que preencher | Onde achar | Como sai o link |
 |---|---|---|---|
 | **Amazon** | Tag de associado (ex.: `suatag-20`). Opcional: uma tag por canal | Associados Amazon, no topo do site. Tags extras em "Gerenciar IDs de rastreamento" | **Direto** na Amazon: `amazon.com.br/dp/CODIGO?tag=SUA-TAG`. A Amazon pede que o público veja que vai para a Amazon, então não passa pelo link curto. Cliques e vendas por canal aparecem no relatório da Amazon (por isso a tag por canal) |
-| **Mercado Livre** | Etiqueta (`matt_word`) e ID da ferramenta (`matt_tool`) | Gere um link no portal de afiliados e abra o link longo: copie o que vem depois de `matt_word=` e `matt_tool=` | Link curto do redirecionador → produto com os seus `matt_word`/`matt_tool` |
+| **Mercado Livre** | Etiqueta (`matt_word`) e ID da ferramenta (`matt_tool`). Opcional: uma etiqueta por canal | Gere um link no portal de afiliados e abra o link longo: copie o que vem depois de `matt_word=` e `matt_tool=`. Etiquetas extras são criadas no painel do Mercado Livre | **Direto** no Mercado Livre: produto com os seus `matt_word`/`matt_tool`. Segundo os guias, os termos proíbem encurtar o link ou esconder que ele leva ao Mercado Livre, então não passa pelo link curto. Cliques e vendas por canal aparecem no painel do Mercado Livre (por isso a etiqueta por canal) |
 | **Magalu** | `promoter_id` e `partner_id` | Gere um link de produto no Parceiro Magalu e copie os dois valores | Link curto → produto no formato do portal, com os seus códigos |
 | **Shopee** | App ID da API + senha da API (Secret) | Portal de afiliados da Shopee → Open API. O acesso é pedido à Shopee e pode levar alguns dias | Link curto → link oficial `s.shopee.com.br/...` gerado pela API, com o canal e o código do link curto nos sub_ids (aparecem no relatório de conversões da Shopee) |
 | **Shein** | Nada | Não há o que cadastrar: o link de afiliado só sai do painel da Shein | Link curto → o link do painel dela (`shein.top/...`, `onelink.shein.com/...` ou `br.shein.com/...?url_from=...`), exatamente como foi colado |
@@ -55,7 +55,7 @@ Endereço atual: `https://central-parceiros-links.steep-hall-a84b.workers.dev/<c
 
 ## Como conferir
 
-1. Configurações → Lojas e afiliados → **Editar** Mercado Livre → preencha qualquer etiqueta e ID de teste → **Salvar**.
-2. Nova oferta → cole um link de produto do Mercado Livre → **Ler produto** → escreva o nome → **Gerar link do Stories**.
-3. Abra o link curto no navegador: deve cair no produto com `matt_word`/`matt_tool` de teste.
+1. Configurações → Lojas e afiliados → **Editar** Magalu → preencha qualquer `promoter_id` e `partner_id` de teste → **Salvar**.
+2. Nova oferta → cole um link de produto do Magalu → **Ler produto** → escreva o nome → **Gerar link do Stories**.
+3. Abra o link curto no navegador: deve cair no produto com `promoter_id`/`partner_id` de teste.
 4. Troque para a aba WhatsApp e gere de novo: outro código, terminado em `-wa`.
