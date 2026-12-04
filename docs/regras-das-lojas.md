@@ -62,7 +62,7 @@ oficial com data e hora. Aí o preço pode voltar para a Amazon no programa.
 |---|---|---|
 | A mídia (canal, grupo, página) não pode ter nome, marca ou logo da Shopee | 2.3(a) | O rodapé da arte da Shopee sai só com "Publicidade · link de afiliada", sem o nome da loja |
 | Cupom nominal de outro afiliado não pode ser divulgado | 13.1.1 | A Nova oferta avisa perto do campo de cupom |
-| Link de afiliada sem alteração e visível para quem clica | 2.2 e 4.4 | Link gerado pela API oficial, com o canal nos sub_ids (ver decisão sobre link direto ou curto) |
+| Link de afiliada sem alteração e visível para quem clica | 2.2 e 4.4 | Shopee é sempre link **direto** (`s.shopee.com.br/...` da API oficial), nunca pelo link curto. Canal e código da publicação vão nos sub_ids, que aparecem no relatório da Shopee |
 
 **Na operação**
 

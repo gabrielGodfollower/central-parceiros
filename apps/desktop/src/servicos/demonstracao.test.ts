@@ -23,9 +23,9 @@ describe('dados de exemplo', () => {
     }
   });
 
-  it('links curtos no formato de verdade; Amazon e Mercado Livre são link direto e não têm clique medido', () => {
+  it('links curtos no formato de verdade; Amazon, Mercado Livre e Shopee são link direto e não têm clique medido', () => {
     const d = dadosDeExemplo(AGORA);
-    const diretas = new Set(d.ofertas.filter((o) => o.loja === 'amazon' || o.loja === 'mercadolivre').map((o) => o.id));
+    const diretas = new Set(d.ofertas.filter((o) => o.loja === 'amazon' || o.loja === 'mercadolivre' || o.loja === 'shopee').map((o) => o.id));
     expect(diretas.size).toBeGreaterThan(1);
     for (const l of d.links) {
       if (diretas.has(l.ofertaId)) expect(l).toMatchObject({ modo: 'direto', slug: null });

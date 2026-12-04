@@ -48,7 +48,7 @@ interface OfertaExemplo {
 const EXEMPLOS: OfertaExemplo[] = [
   { nome: 'Fone de ouvido Bluetooth com cancelamento de ruído', loja: 'mercadolivre', preco: 189.9, antes: 299, cupom: 'PARCEIRA10', dias: 1, forca: 1.4, canais: ['stories', 'whatsapp', 'telegram'] },
   { nome: 'Air fryer 4 litros antiaderente', loja: 'amazon', preco: 279.9, antes: 399.9, cupom: null, dias: 2, forca: 1, canais: ['stories', 'whatsapp', 'telegram'] },
-  { nome: 'Kit 3 camisetas básicas de algodão', loja: 'shopee', preco: 59.9, antes: 89.9, cupom: null, dias: 4, forca: 1.2, canais: ['stories', 'whatsapp'] },
+  { nome: 'Kit 3 camisetas básicas de algodão', loja: 'shein', preco: 59.9, antes: 89.9, cupom: null, dias: 4, forca: 1.2, canais: ['stories', 'whatsapp'] },
   { nome: 'Smartwatch com GPS e monitor cardíaco', loja: 'mercadolivre', preco: 289, antes: 399, cupom: null, dias: 6, forca: 0.9, canais: ['stories', 'telegram'] },
   { nome: 'Protetor solar facial FPS 50', loja: 'magalu', preco: 49.9, antes: 69.9, cupom: 'SOL15', dias: 9, forca: 0.8, canais: ['stories', 'whatsapp', 'telegram'] },
   { nome: 'Garrafa térmica de inox 1 litro', loja: 'shopee', preco: 74.9, antes: null, cupom: null, dias: 13, forca: 0.6, canais: ['whatsapp', 'telegram'] },

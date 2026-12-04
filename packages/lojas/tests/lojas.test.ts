@@ -176,8 +176,8 @@ describe('dados de afiliado (Configurações)', () => {
     }
     expect(ADAPTADORES.shopee.usaSegredo).toBe(true);
     expect(ADAPTADORES.amazon.modo).toBe('direto');
-    expect(LOJAS_DIRETAS).toEqual(['amazon', 'mercadolivre']);
-    expect(textoLojasDiretas()).toBe('da Amazon e do Mercado Livre');
+    expect(LOJAS_DIRETAS).toEqual(['shopee', 'amazon', 'mercadolivre']);
+    expect(textoLojasDiretas()).toBe('da Shopee, da Amazon e do Mercado Livre');
   });
 });
 

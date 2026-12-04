@@ -95,7 +95,10 @@ export async function gerarLinkDoCanal(p: PedidoLink, d: Dependencias): Promise<
       urlAfiliada = proprio;
       aviso = adaptador.avisoDoLinkColado?.(new URL(proprio)) ?? undefined;
     } else {
-      const m = montarLink(loja, url, { canal: p.canal, slug, dados: p.dados ?? {} });
+      // Shopee é link direto, mas cada publicação ganha um código próprio nos sub_ids (vai gravado em id_loja),
+      // para achar a publicação no relatório de conversões da Shopee.
+      const codigo = slug ?? (loja === 'shopee' ? gerarSlug(p.canal, d.sortear) : null);
+      const m = montarLink(loja, url, { canal: p.canal, slug: codigo, dados: p.dados ?? {} });
       if (m.tipo === 'erro') throw new Error(m.mensagem);
       if (m.tipo === 'api-shopee') {
         if (!d.ponte.disponivel) throw new Error('A API da Shopee só funciona dentro do programa instalado.');

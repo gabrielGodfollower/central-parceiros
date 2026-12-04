@@ -523,21 +523,21 @@ describe('Nova oferta: link do canal', () => {
     expect(await painelCanal().findByText(/só funciona no programa instalado/)).toBeTruthy();
   });
 
-  it('Shopee no programa: pede o link à API com canal e código nos sub_ids', async () => {
+  it('Shopee no programa: link direto da API, com canal e código da publicação nos sub_ids', async () => {
     const servicos = servicosFalsos({ dados: { shopee: { app_id: '18300000000' } }, disponivel: true, segredo: true });
     await abrirLogado(undefined, servicos);
     await lerLink('https://shopee.com.br/Fone-i.123.456?sp_atk=x');
     fireEvent.change(screen.getByLabelText('Nome do produto'), { target: { value: 'Fone' } });
     fireEvent.click(await painelCanal().findByRole('button', { name: 'Gerar link do Stories' }));
     const campo = (await painelCanal().findByLabelText('Link do Stories')) as HTMLInputElement;
-    const slug = campo.value.split('/').pop()!;
-    expect(servicos.ponte.shopeeLinkCurto).toHaveBeenCalledWith(PERFIL.id, '18300000000', 'https://shopee.com.br/Fone-i.123.456', [
-      'stories',
-      slug.replace('-', ''),
-    ]);
+    expect(campo.value).toBe('https://s.shopee.com.br/AbC123');
+    const subIds = servicos.ponte.shopeeLinkCurto.mock.lastCall![3] as string[];
+    expect(servicos.ponte.shopeeLinkCurto).toHaveBeenCalledWith(PERFIL.id, '18300000000', 'https://shopee.com.br/Fone-i.123.456', subIds);
+    expect(subIds[0]).toBe('stories');
+    expect(subIds[1]).toMatch(/^[a-z2-9]{5}st$/);
     expect(servicos.banco.criarLink).toHaveBeenCalledWith(
       PERFIL,
-      expect.objectContaining({ urlAfiliada: 'https://s.shopee.com.br/AbC123', idLoja: `stories-${slug.replace('-', '')}` }),
+      expect.objectContaining({ modo: 'direto', slug: null, urlAfiliada: 'https://s.shopee.com.br/AbC123', idLoja: subIds.join('-') }),
     );
   });
 
