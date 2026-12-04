@@ -93,6 +93,11 @@ describe('o que fica desligado na demonstração', () => {
     apagarSegredo: async () => {},
     salvarArte: async (nome) => ({ caminho: `C:\\${nome}.png`, arquivo: `${nome}.png` }),
     mostrarArte: async () => {},
+    telegramGravarToken: async () => {},
+    telegramTokenExiste: async () => true,
+    telegramApagarToken: async () => {},
+    telegramConferir: async (_p, canal) => ({ canal, status: { bot: '@b', canal: 'C', canalPublico: null, administrador: true, podePublicar: true } }),
+    telegramPublicar: async () => ({ resultado: 'publicado', mensagem: 1, endereco: null }),
   };
 
   it('API da Shopee, senhas e celular avisam em português; salvar a arte é o de verdade', async () => {
@@ -102,6 +107,11 @@ describe('o que fica desligado na demonstração', () => {
     expect(await ponte.segredoExiste('shopee', 'p')).toBe(false);
     expect(await ponte.salvarArte('story', new Uint8Array())).toEqual({ caminho: 'C:\\story.png', arquivo: 'story.png' });
     await expect(celularDemo.enviar({ png: new Uint8Array(), link: 'x', nome: 'y' })).rejects.toThrow(/Salvar story em PNG/);
+    // Bot do Telegram: nada de envio simulado.
+    expect(await ponte.telegramTokenExiste('p')).toBe(false);
+    await expect(ponte.telegramGravarToken('p', 't')).rejects.toThrow(/Na demonstração/);
+    await expect(ponte.telegramConferir('p', '@canal')).rejects.toThrow(/Na demonstração/);
+    await expect(ponte.telegramPublicar('p', '@canal', 'oi', new Uint8Array())).rejects.toThrow(/Na demonstração/);
   });
 
   it('perfil de exemplo com o nome escolhido para a arte', async () => {

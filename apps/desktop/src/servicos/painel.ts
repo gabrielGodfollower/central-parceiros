@@ -51,6 +51,8 @@ export interface DestinoLinha {
   tipo: CanalTipo;
   nome: string;
   ativo: boolean;
+  /** Telegram: @ ou id do canal onde o bot publica (null = publicação manual). */
+  chat?: string | null;
 }
 
 export interface PublicacaoLinha {
