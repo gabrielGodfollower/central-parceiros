@@ -634,31 +634,22 @@ describe('Nova oferta: arte e texto', () => {
     expect(painelCanal().getByText('R$ 189,90 com o cupom FONE10 · 36% OFF · Mercado Livre')).toBeTruthy();
   });
 
-  it('Amazon: avisa a regra, tira preço e selo da arte e do texto e põe a declaração', async () => {
+  it('Amazon: preço normal, sem avisos de regra nem declaração', async () => {
     const servicos = servicosFalsos({ dados: { amazon: { tag: 'suatag-20' } } });
     await abrirLogado(undefined, servicos);
     await preencherProduto({ link: 'https://www.amazon.com.br/Fone/dp/B0TESTE123' });
-    expect(screen.getByText(/Regra da Amazon: preço digitado não pode ir para a arte nem para o texto/)).toBeTruthy();
-    expect(painelCanal().getByText(/Regra da Amazon: não use foto copiada do site/)).toBeTruthy();
+    expect(screen.queryByText(/Regra da Amazon/)).toBeNull();
     const arte = await screen.findByRole('img', { name: /Fone Bluetooth/ });
-    expect(arte.getAttribute('alt')).not.toMatch(/R\$|OFF/);
-    await waitFor(() => expect(ultimaArte(servicos).calculo).toMatchObject({ preco: null, desconto: null, verPreco: 'Veja o preço na Amazon' }));
+    expect(arte.getAttribute('alt')).toContain('36% OFF');
     fireEvent.click(screen.getByRole('tab', { name: 'WhatsApp' }));
     const texto = (painelCanal().getByLabelText('Texto do WhatsApp') as HTMLTextAreaElement).value;
-    expect(texto).not.toMatch(/R\$/);
-    expect(texto).toContain('Veja o preço na Amazon e use o cupom *FONE10*');
-    expect(texto).toContain('Como participante do Programa de Associados da Amazon, sou remunerado pelas compras qualificadas efetuadas');
+    expect(texto).toContain('*R$ 189,90* com o cupom *FONE10*');
+    expect(texto).not.toContain('Programa de Associados');
   });
 
-  it('Shopee: avisa que cupom de outro afiliado é proibido', async () => {
+  it('nenhuma loja mostra aviso de regra na tela', async () => {
     await abrirLogado(undefined, servicosFalsos({ dados: { shopee: { app_id: '18300000000' } } }));
     await lerLink('https://shopee.com.br/Fone-i.123.456');
-    expect(await screen.findByText(/Cupom de outro afiliado é proibido/)).toBeTruthy();
-  });
-
-  it('nas outras lojas não aparece aviso de regra de preço', async () => {
-    await abrirLogado(undefined, servicosFalsos({ dados: DADOS_ML }));
-    await preencherProduto();
     expect(screen.queryByText(/Regra da/)).toBeNull();
   });
 
@@ -1177,28 +1168,12 @@ describe('Telegram pelo bot oficial', () => {
   });
 });
 
-describe('Demonstração', () => {
-  it('entra pela tela de login com o nome escolhido, mostra a faixa e números de exemplo, e sai', async () => {
-    const servicos = servicosFalsos();
-    render(<App auth={authFalsa({ logado: false })} servicos={servicos} />);
-    fireEvent.change(await screen.findByLabelText('Nome que aparece na arte (opcional)'), { target: { value: '@ana' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Ver demonstração' }));
-    await screen.findByRole('navigation', { name: 'Menu principal' });
-    expect(screen.getByText(/dados de exemplo/).closest('[role="status"]')).toBeTruthy();
-    expect(await screen.findByText('@ana')).toBeTruthy();
-
-    irPara('Dashboard');
-    const resumo = await screen.findByRole('region', { name: 'Resumo' });
-    await waitFor(() => expect(Number(resumo.querySelectorAll('.metrica strong')[1]?.textContent?.replace(/\D/g, '') ?? 0)).toBeGreaterThan(0));
-    irPara('Canais');
-    expect(await screen.findByRole('heading', { name: 'Grupo de ofertas 1' })).toBeTruthy();
-    // Nada da demonstração passa pelo banco de verdade.
-    expect(servicos.banco.carregarDados).not.toHaveBeenCalled();
-    expect(servicos.banco.listarDestinos).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Sair da demonstração' }));
+describe('Sem demonstração', () => {
+  it('a tela de login não oferece mais o modo demonstração', async () => {
+    render(<App auth={authFalsa({ logado: false })} servicos={servicosFalsos()} />);
     expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeTruthy();
-    expect(screen.queryByText(/dados de exemplo/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ver demonstração' })).toBeNull();
+    expect(screen.queryByText(/Demonstração/)).toBeNull();
   });
 });
 

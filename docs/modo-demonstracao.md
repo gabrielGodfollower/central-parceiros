@@ -1,3 +1,6 @@
+> **Removido em 04/12/2026** (pedido do Pit): o programa abre só com login de verdade. O código dos dados de exemplo
+> (`servicos/demonstracao.ts`) ficou só para a prévia visual de desenvolvimento (`previa.html`).
+
 # Modo demonstração e números (Etapas 7 e 8, primeira parte)
 
 Para apresentar o programa antes de existirem contas de afiliado, grupos e o primeiro acesso.

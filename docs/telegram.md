@@ -24,7 +24,7 @@ mande `/revoke` no @BotFather e cole o token novo no programa.
 
 Na **Nova oferta**, aba **Telegram**:
 
-1. Gere o link do Telegram (o texto leva o link curto, que conta os cliques).
+1. Gere o link do Telegram (o texto leva o link curto, que conta os cliques; na Shopee, Amazon e Mercado Livre vai o link direto da loja).
 2. Confira a arte e o texto. Com a foto, o Telegram aceita até **1.024 caracteres** de texto; o contador fica
    embaixo do texto.
 3. **Publicar no Telegram** mostra o canal, a arte e o texto. **Publicar agora** manda na hora.
@@ -49,7 +49,6 @@ Sem o bot, continua valendo copiar a arte e o texto, colar no canal e usar **Mar
   para a nuvem.
 - Quem fala com o Telegram é o lado Rust do programa. A tela manda só o @ do canal, o texto e o PNG da arte.
 - No banco, o destino guarda só o @ do canal (`destinos.config.chat`), e o banco recusa qualquer `token` ali.
-- Na demonstração o bot fica desligado: nada é enviado.
 
 ## Testes
 

@@ -91,30 +91,27 @@ describe('nomeDeArquivo', () => {
 describe('regras das lojas (Amazon)', () => {
   const amazon = { ...base, loja: 'amazon' as const };
 
-  it('preço digitado, preço antes e selo não aparecem; entra "Veja o preço na Amazon"', () => {
+  it('preço, preço antes e selo aparecem como nas outras lojas, sem declaração', () => {
     const c = calcularOferta(amazon);
-    expect(c.preco).toBeNull();
-    expect(c.anterior).toBeNull();
-    expect(c.desconto).toBeNull();
-    expect(c.verPreco).toBe('Veja o preço na Amazon');
-    expect(c.linhaPreco).toBe('Veja o preço na Amazon e use o cupom PARCEIRA10');
-    expect(calcularOferta({ ...amazon, cupom: null }).linhaPreco).toBe('Veja o preço na Amazon');
-    expect(c.declaracao).toBe(DECLARACAO_AMAZON);
+    expect(sp(c.preco)).toBe('R$ 189,90');
+    expect(c.desconto).toBe(36);
+    expect(c.verPreco).toBeNull();
+    expect(c.declaracao).toBeNull();
+    expect(REGRAS_LOJA.amazon).toEqual(REGRAS_LOJA.shopee);
+    expect(REGRAS_LOJA.amazon.fotoPropria).toBe(false);
   });
 
-  it('textos levam a declaração exata e nenhum preço', () => {
+  it('textos levam o preço e não levam declaração', () => {
     const tg = textoTelegram(calcularOferta(amazon), 'https://www.amazon.com.br/dp/B0X?tag=a-20');
     const wa = textoWhatsApp(calcularOferta(amazon), 'https://www.amazon.com.br/dp/B0X?tag=a-20');
     for (const t of [tg, wa]) {
-      expect(t).toContain('Como participante do Programa de Associados da Amazon, sou remunerado pelas compras qualificadas efetuadas');
-      expect(t).not.toMatch(/R\$/);
-      expect(t).not.toMatch(/OFF/);
+      expect(t).not.toContain(DECLARACAO_AMAZON);
+      expect(t.replace(/\u00a0/g, ' ')).toMatch(/R\$ 189,90/);
     }
-    expect(wa).toContain('Veja o preço na Amazon e use o cupom *PARCEIRA10*');
   });
 
-  it('as outras lojas não mudam', () => {
-    for (const loja of ['shopee', 'mercadolivre', 'magalu', 'shein'] as const) {
+  it('todas as lojas iguais: preço, sem aviso, sem declaração', () => {
+    for (const loja of ['amazon', 'shopee', 'mercadolivre', 'magalu', 'shein'] as const) {
       const c = calcularOferta({ ...base, loja });
       expect(REGRAS_LOJA[loja].mostraPreco).toBe(true);
       expect(c.preco).not.toBeNull();
@@ -125,11 +122,9 @@ describe('regras das lojas (Amazon)', () => {
 });
 
 describe('regras das lojas (Shopee)', () => {
-  it('sem nome da Shopee na arte e com aviso de cupom; preço continua', () => {
+  it('sem restrição: nome da loja na arte e sem aviso de cupom', () => {
     const c = calcularOferta({ ...base, loja: 'shopee' });
-    expect(c.lojaNaArte).toBeNull();
-    expect(c.preco).not.toBeNull();
-    expect(REGRAS_LOJA.shopee.avisoCupom).toMatch(/Cupom de outro afiliado é proibido/);
-    expect(calcularOferta({ ...base, loja: 'magalu' }).lojaNaArte).toBe('Magalu');
+    expect(c.lojaNaArte).toBe('Shopee');
+    expect(REGRAS_LOJA.shopee.avisoCupom).toBeNull();
   });
 });

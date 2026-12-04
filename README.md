@@ -2,7 +2,7 @@
 
 Programa para Windows que transforma um link de produto em oferta pronta para divulgar: troca pela tag de afiliado, gera texto e arte, envia para o Telegram, prepara o WhatsApp e os Stories, e conta os cliques 24 horas por dia num redirecionador na nuvem.
 
-> Situação: **pronto para apresentar (modo demonstração)**. Login, as 7 telas com números de verdade (cliques por dia, canal, oferta e loja), grupos e canais por perfil, links curtos por canal, arte e textos prontos para salvar e copiar, o story aberto no celular por QR code, a publicação no canal do Telegram pelo bot oficial e "Já publiquei" / "Marcar onde enviei" registrando cada publicação. O redirecionador de cliques já está no ar. Para apresentar sem contas: botão **Ver demonstração** na tela de entrar (`docs/modo-demonstracao.md`). Primeiro acesso: `docs/primeiro-acesso.md`. Lojas: `docs/lojas-e-afiliados.md`. Textos e artes: `docs/textos-e-artes.md`. Celular: `docs/abrir-no-celular.md`. Telegram: `docs/telegram.md`.
+> Situação: **em uso** (perfil da Josi criado em 04/12/2026). Login, as 7 telas com números de verdade (cliques por dia, canal, oferta e loja), grupos e canais por perfil, links curtos por canal, arte e textos prontos para salvar e copiar, o story aberto no celular por QR code, a publicação no canal do Telegram pelo bot oficial e "Já publiquei" / "Marcar onde enviei" registrando cada publicação. O redirecionador de cliques já está no ar. Primeiro acesso: `docs/primeiro-acesso.md`. Lojas: `docs/lojas-e-afiliados.md` e regras em `docs/regras-das-lojas.md`. Textos e artes: `docs/textos-e-artes.md`. Celular: `docs/abrir-no-celular.md`. Telegram: `docs/telegram.md`.
 
 ## Estrutura
 

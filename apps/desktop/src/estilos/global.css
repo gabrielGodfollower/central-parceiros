@@ -351,16 +351,7 @@ textarea.endereco-celular { width: 100%; text-align: center; }
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
-.faixa-demo {
-  flex: none; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px;
-  padding: 8px clamp(20px, 3.2vw, 56px); background: var(--selecao); color: var(--selecao-texto); font-size: 13px;
-  border-bottom: 1px solid var(--borda);
-}
-.faixa-demo strong { font-weight: 650; }
-.faixa-demo button.link { color: var(--selecao-texto); text-decoration: underline; padding: 2px 0; }
 .tela-entrar { align-content: center; gap: 16px; }
-.cartao-demo { background: var(--superficie-2); }
-.cartao-demo p { color: var(--texto-apoio); font-size: 14px; }
 
 .subtitulo { font-size: 15px; font-weight: 620; letter-spacing: -0.2px; }
 .analise { align-items: start; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }

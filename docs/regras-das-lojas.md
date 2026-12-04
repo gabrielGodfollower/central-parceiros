@@ -1,5 +1,10 @@
 # Regras das lojas
 
+> **04/12/2026, decisão do Pit:** o programa trabalha "como o trabalho normal" de canais de ofertas: preço, foto e nome da loja
+> aparecem em todas as lojas, sem avisos na tela. Mais tarde no mesmo dia ("vamos trabalhar normal" em todas as lojas)
+> a declaração da Amazon também saiu. O que continua no programa é só o link direto na Amazon, Mercado Livre e Shopee. As tabelas "No programa" abaixo ficam como referência do que
+> os termos dizem; se a Amazon ou outra loja reclamar, este guia mostra o que ajustar.
+
 Pit e Huendson operam as contas de afiliado **da parceira** (ela não gera link nem envia nada). Para as lojas, tudo o que
 vocês fizerem nessas contas conta como feito por ela. Este guia separa três coisas:
 

@@ -25,9 +25,8 @@ o texto e o resumo da tela nunca discordam. O desconto é arredondado para baixo
 
 "Publicidade · link de afiliada" vai sempre na arte (com o nome da loja) e no texto.
 
-**Amazon** (regra da loja, ver `docs/regras-das-lojas.md`): preço, "preço antes" e selo não vão para a arte nem para o
-texto; no lugar entra "Veja o preço na Amazon". A declaração de associado entra no rodapé da arte e no fim do texto. A
-tela avisa para usar foto própria do produto. As regras ficam em `REGRAS_LOJA` (`packages/nucleo/src/oferta.ts`).
+**Amazon**: a declaração de associado entra no rodapé da arte e no fim do texto. Preço, foto e selo funcionam como nas
+outras lojas (decisão de 04/12/2026). As regras ficam em `REGRAS_LOJA` (`packages/nucleo/src/oferta.ts`).
 
 ## Como funciona por dentro
 
