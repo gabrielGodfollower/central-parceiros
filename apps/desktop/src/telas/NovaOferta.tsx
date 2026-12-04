@@ -1,6 +1,6 @@
 import type { DadosArte, Imagem } from '@central/arte';
 import { DA_LOJA, NOME_CANAL, NOME_LOJA, type CanalTipo } from '@central/contratos';
-import { ADAPTADORES, linkComoEsta, lojaConfigurada, type DadosPorLoja } from '@central/lojas';
+import { ADAPTADORES, lerPaginaProduto, linkComoEsta, lojaConfigurada, type DadosPorLoja, type ProdutoDaPagina } from '@central/lojas';
 import { LINK_PENDENTE, REGRAS_LOJA, SELO_PUBLICIDADE, calcularOferta, lerPreco, nomeDeArquivo, textoTelegram, textoWhatsApp } from '@central/nucleo';
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { Cabecalho } from '../componentes/Cabecalho.tsx';
@@ -68,6 +68,8 @@ export function NovaOferta(props: {
 
   const [leitura, setLeitura] = useState<Leitura | null>(null);
   const [lendo, setLendo] = useState(false);
+  /** O que "Ler produto" conseguiu tirar da página da loja. */
+  const [daPagina, setDaPagina] = useState<Aviso | null>(null);
   const [nome, setNome] = useState('');
   const [precoTexto, setPrecoTexto] = useState('');
   const [precoAntesTexto, setPrecoAntesTexto] = useState('');
@@ -242,6 +244,7 @@ export function NovaOferta(props: {
     setComoEsta(false);
     setErroLink(null);
     setImagem(null);
+    setDaPagina(null);
     setErroFoto(null);
     setTextos({});
     setSalvo(null);
@@ -261,11 +264,56 @@ export function NovaOferta(props: {
   async function ler() {
     setLendo(true);
     setErroLink(null);
+    setDaPagina(null);
     try {
-      setLeitura(await lerProduto(props.link, servicos.ponte));
+      const lida = await lerProduto(props.link, servicos.ponte);
+      setLeitura(lida);
+      if (lida.ok && servicos.ponte.disponivel) await preencherDaPagina(lida.loja, lida.url.toString());
     } finally {
       setLendo(false);
     }
+  }
+
+  /** Abre a página do produto e preenche o que estiver vazio: nome, preço, preço antes e foto. */
+  async function preencherDaPagina(loja: Parameters<typeof lerPaginaProduto>[0], url: string) {
+    let achado: ProdutoDaPagina;
+    try {
+      achado = lerPaginaProduto(loja, await servicos.ponte.lerPagina(url), url);
+    } catch (e) {
+      const motivo = e instanceof Error ? e.message : 'Não consegui abrir a página.';
+      setDaPagina({ tipo: 'aviso', texto: `${motivo} Preencha o produto à mão.` });
+      return;
+    }
+    const lidos: string[] = [];
+    const reais = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    if (achado.nome) {
+      setNome((n) => n.trim() ? n : achado.nome!);
+      lidos.push('nome');
+    }
+    if (achado.preco !== null) {
+      setPrecoTexto((t) => t.trim() ? t : reais(achado.preco!));
+      lidos.push('preço');
+    }
+    if (achado.precoAnterior !== null) {
+      setPrecoAntesTexto((t) => t.trim() ? t : reais(achado.precoAnterior!));
+      lidos.push('preço antes');
+    }
+    if (achado.foto) {
+      try {
+        const foto = await servicos.ponte.baixarFoto(achado.foto);
+        setImagem(await servicos.arte.prepararFoto(foto));
+        lidos.push('foto');
+      } catch {
+        /* sem foto: a pessoa cola com Ctrl+V */
+      }
+    }
+    const faltam = ['nome', 'preço', 'foto'].filter((c) => !lidos.includes(c));
+    if (lidos.length === 0) setDaPagina({ tipo: 'aviso', texto: 'A página da loja não mostrou os dados do produto. Preencha à mão.' });
+    else
+      setDaPagina({
+        tipo: faltam.length ? 'aviso' : 'ok',
+        texto: `Peguei da página: ${lidos.join(', ')}.${faltam.length ? ` Falta: ${faltam.join(', ')}.` : ''} Confira antes de postar.`,
+      });
   }
 
   // O que falta para gerar o link deste canal (null = pode gerar).
@@ -655,6 +703,11 @@ export function NovaOferta(props: {
               Cupom
               <input value={cupom} maxLength={60} spellCheck={false} placeholder="Opcional" onChange={(e) => mudarProduto(() => setCupom(e.target.value))} />
             </label>
+            {daPagina && (
+              <small className={`resultado ${daPagina.tipo} aviso-regra`} role="status" aria-label="Dados da página">
+                {daPagina.texto}
+              </small>
+            )}
             {REGRAS_LOJA[lido.loja].avisoCupom && (
               <small className="resultado aviso aviso-regra" role="note">
                 {REGRAS_LOJA[lido.loja].avisoCupom}

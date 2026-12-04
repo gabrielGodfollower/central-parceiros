@@ -12,6 +12,7 @@ import type { Adaptador, ContextoMontagem, DadosLoja, Montagem } from './tipos.t
 
 export { REGRA_TAG_AMAZON } from './amazon.ts';
 export { ehParametroDeAfiliado, limparParametros } from './limpar.ts';
+export { decodificar, lerPaginaProduto, numeroDePreco, tirarNomeDaLoja, type ProdutoDaPagina } from './pagina.ts';
 export { MAX_SUB_IDS, REGRA_APP_ID_SHOPEE, subIdsShopee } from './shopee.ts';
 export type { Adaptador, Campo, ContextoMontagem, DadosLoja, DadosPorLoja, ModoLink, Montagem } from './tipos.ts';
 
