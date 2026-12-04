@@ -96,6 +96,12 @@ function servicosFalsos(
   const ponte = {
     disponivel: op.disponivel ?? false,
     abrirEncurtado: vi.fn(async () => 'https://www.amazon.com.br/Fone/dp/B0TESTE123?tag=outro-20'),
+    lerPagina: vi.fn(async (): Promise<string> => {
+      throw new Error('sem rede no teste');
+    }),
+    baixarFoto: vi.fn(async (): Promise<Blob> => {
+      throw new Error('sem rede no teste');
+    }),
     shopeeLinkCurto: vi.fn(async () => 'https://s.shopee.com.br/AbC123'),
     segredoExiste: vi.fn(async () => op.segredo ?? false),
     gravarSegredo: vi.fn(async () => {}),
@@ -385,7 +391,35 @@ describe('Nova oferta: ler o link', () => {
     await abrirLogado(undefined, servicos);
     await lerLink('https://amzn.to/3abc');
     expect(servicos.ponte.abrirEncurtado).toHaveBeenCalledWith('https://amzn.to/3abc');
-    expect(screen.getByRole('status').textContent).toContain('Amazon · produto B0TESTE123');
+    expect(screen.getAllByRole('status')[0]!.textContent).toContain('Amazon · produto B0TESTE123');
+  });
+
+  it('Ler produto abre a página e preenche nome, preço, preço antes e foto', async () => {
+    const servicos = servicosFalsos({ disponivel: true });
+    servicos.ponte.lerPagina.mockResolvedValueOnce(
+      '<span id="productTitle"> Air Fryer 4L </span><div id="corePriceDisplay_desktop_feature_div"><span class="a-price priceToPay"><span class="a-offscreen">R$ 279,90</span></span>' +
+        '<span class="basisPrice">De: <span class="a-price a-text-price" data-a-strike="true"><span class="a-offscreen">R$ 399,90</span></span></span></div>' +
+        '<img data-old-hires="https://m.media-amazon.com/images/I/a.jpg" id="landingImage">',
+    );
+    servicos.ponte.baixarFoto.mockResolvedValueOnce(new Blob(['x'], { type: 'image/jpeg' }));
+    await abrirLogado(undefined, servicos);
+    await lerLink('https://www.amazon.com.br/dp/B0TESTE123?tag=outro-20');
+    expect(await screen.findByLabelText('Dados da página')).toBeTruthy();
+    expect(servicos.ponte.lerPagina).toHaveBeenCalledWith('https://www.amazon.com.br/dp/B0TESTE123');
+    expect(servicos.ponte.baixarFoto).toHaveBeenCalledWith('https://m.media-amazon.com/images/I/a.jpg');
+    expect((screen.getByLabelText('Nome do produto') as HTMLInputElement).value).toBe('Air Fryer 4L');
+    expect((screen.getByLabelText('Preço') as HTMLInputElement).value).toBe('279,90');
+    expect((screen.getByLabelText('Preço antes') as HTMLInputElement).value).toBe('399,90');
+    expect(screen.getByLabelText('Dados da página').textContent).toContain('nome, preço, preço antes, foto');
+  });
+
+  it('página que não abre só avisa para preencher à mão', async () => {
+    const servicos = servicosFalsos({ disponivel: true });
+    servicos.ponte.lerPagina.mockRejectedValueOnce(new Error('A loja não deixou ler a página agora (resposta 503).'));
+    await abrirLogado(undefined, servicos);
+    await lerLink(ML);
+    expect((await screen.findByLabelText('Dados da página')).textContent).toContain('Preencha o produto à mão');
+    expect((screen.getByLabelText('Nome do produto') as HTMLInputElement).value).toBe('');
   });
 
   it('fora do programa, encurtado pede o endereço da loja', async () => {

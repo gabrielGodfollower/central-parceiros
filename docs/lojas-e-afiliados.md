@@ -61,3 +61,15 @@ Endereço atual: `https://central-parceiros-links.steep-hall-a84b.workers.dev/<c
 2. Nova oferta → cole um link de produto do Magalu → **Ler produto** → escreva o nome → **Gerar link do Stories**.
 3. Abra o link curto no navegador: deve cair no produto com `promoter_id`/`partner_id` de teste.
 4. Troque para a aba WhatsApp e gere de novo: outro código, terminado em `-wa`.
+
+## Ler produto: nome, preço e foto automáticos
+
+Desde 04/12/2026 o "Ler produto" também abre a página do produto (pelo programa, como um navegador) e preenche o que
+estiver vazio: nome, preço, preço antes e foto. O que não vier fica para preencher à mão, e a tela diz o que faltou.
+
+- **Amazon, Mercado Livre, Magalu, Shein**: leem o bloco de preço da própria página e os dados estruturados.
+- **Shopee**: a página quase não traz dados sem o navegador rodar; costuma vir só nome e foto. O preço da Shopee vem
+  completo quando a API de afiliados da Josi for liberada (consulta de produto da API).
+- A loja pode mudar a página ou pedir captcha; aí o programa avisa e nada é inventado.
+- O programa só abre páginas das lojas atendidas e fotos dos servidores delas (`apps/desktop/src-tauri/src/pagina.rs`);
+  a leitura dos dados fica em `packages/lojas/src/pagina.ts`.

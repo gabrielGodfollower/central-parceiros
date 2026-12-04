@@ -89,6 +89,10 @@ export interface Banco {
 export interface Ponte {
   disponivel: boolean;
   abrirEncurtado(url: string): Promise<string>;
+  /** HTML da página do produto (só lojas atendidas), para preencher nome, preço e foto. */
+  lerPagina(url: string): Promise<string>;
+  /** Foto do produto, dos servidores de foto das lojas. */
+  baixarFoto(url: string): Promise<Blob>;
   shopeeLinkCurto(perfilId: string, appId: string, url: string, subIds: string[]): Promise<string>;
   segredoExiste(loja: LojaId, perfilId: string): Promise<boolean>;
   gravarSegredo(loja: LojaId, perfilId: string, valor: string): Promise<void>;
@@ -318,6 +322,8 @@ export const ponteTauri: Ponte = {
     return isTauri();
   },
   abrirEncurtado: (url) => chamar<string>('abrir_link_encurtado', { url }),
+  lerPagina: (url) => chamar<string>('ler_pagina_produto', { url }),
+  baixarFoto: async (url) => new Blob([await chamar<ArrayBuffer>('baixar_foto_produto', { url })]),
   shopeeLinkCurto: (perfil, appId, url, subIds) => chamar<string>('shopee_link_curto', { perfil, appId, url, subIds }),
   segredoExiste: async (loja, perfil) => (isTauri() ? chamar<boolean>('segredo_loja_existe', { loja, perfil }) : false),
   gravarSegredo: (loja, perfil, valor) => chamar<void>('segredo_loja_gravar', { loja, perfil, valor }),

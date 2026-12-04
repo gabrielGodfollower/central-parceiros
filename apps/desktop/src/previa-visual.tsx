@@ -36,6 +36,8 @@ const servicos: Servicos = {
   ponte: {
     disponivel: comBot,
     abrirEncurtado: async () => { throw new Error('fora do programa'); },
+    lerPagina: async () => { throw new Error('fora do programa'); },
+    baixarFoto: async () => { throw new Error('fora do programa'); },
     shopeeLinkCurto: async () => { throw new Error('fora do programa'); },
     segredoExiste: async () => false,
     gravarSegredo: async () => {},

@@ -211,6 +211,8 @@ export function ponteDemo(real: Ponte): Ponte {
       return real.disponivel;
     },
     abrirEncurtado: (url) => real.abrirEncurtado(url),
+    lerPagina: (url) => real.lerPagina(url),
+    baixarFoto: (url) => real.baixarFoto(url),
     shopeeLinkCurto: async () => {
       throw new Error(SO_NO_REAL);
     },

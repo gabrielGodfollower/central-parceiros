@@ -5,6 +5,7 @@ use tauri::Manager;
 pub mod arte;
 pub mod cofre;
 pub mod lojas;
+pub mod pagina;
 pub mod telegram;
 
 /// O que a tela mostra no topo: versão do programa e sistema operacional.
@@ -103,6 +104,23 @@ async fn abrir_link_encurtado(url: String) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || lojas::abrir_encurtado(&url))
         .await
         .map_err(|e| e.to_string())?
+}
+
+/// HTML da página do produto, para "Ler produto" preencher nome, preço e foto.
+#[tauri::command]
+async fn ler_pagina_produto(url: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || pagina::ler_pagina(&url))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Foto do produto, crua (sem virar JSON).
+#[tauri::command]
+async fn baixar_foto_produto(url: String) -> Result<tauri::ipc::Response, String> {
+    let bytes = tauri::async_runtime::spawn_blocking(move || pagina::baixar_foto(&url))
+        .await
+        .map_err(|e| e.to_string())??;
+    Ok(tauri::ipc::Response::new(bytes))
 }
 
 /// Token do bot do Telegram, guardado no Cofre por perfil. Como a senha da Shopee: a tela grava,
@@ -255,6 +273,8 @@ pub fn run() {
             segredo_loja_apagar,
             shopee_link_curto,
             abrir_link_encurtado,
+            ler_pagina_produto,
+            baixar_foto_produto,
             salvar_arte,
             mostrar_arte,
             telegram_gravar_token,

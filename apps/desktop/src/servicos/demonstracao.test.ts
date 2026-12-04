@@ -87,6 +87,8 @@ describe('o que fica desligado na demonstração', () => {
   const real: Ponte = {
     disponivel: true,
     abrirEncurtado: async (u) => u,
+    lerPagina: async () => '',
+    baixarFoto: async () => new Blob(),
     shopeeLinkCurto: async () => 'https://s.shopee.com.br/real',
     segredoExiste: async () => true,
     gravarSegredo: async () => {},
