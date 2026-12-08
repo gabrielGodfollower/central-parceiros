@@ -114,6 +114,39 @@ describe('mandar o story para o celular', () => {
   });
 });
 
+describe('fila do celular', () => {
+  const OFERTA = { imagem: 'Img0000000000000000001', nome: 'Perfume', arquivo: 'perfume-feed', whatsapp: 'zap', telegram: 'tg' };
+
+  it('enviarImagem sobe só o PNG e devolve o código e a validade', async () => {
+    const { celular, enviados } = montar();
+    const r = await celular.enviarImagem(PNG);
+    expect(enviados.map((e) => e.caminho)).toEqual([`${CODIGO}.png`]);
+    expect(enviados[0]!.opcoes).toMatchObject({ upsert: false, contentType: 'image/png' });
+    expect(r).toEqual({ codigo: CODIGO, expiraEm: new Date(AGORA.getTime() + VALIDADE_CELULAR_MS) });
+  });
+
+  it('enviarFila sobe a lista em JSON e devolve a página /f/', async () => {
+    const { celular, enviados } = montar();
+    const r = await celular.enviarFila([OFERTA, { ...OFERTA, arquivo: '../estranho' }]);
+    expect(enviados.map((e) => e.caminho)).toEqual([`${CODIGO}.json`]);
+    const dados = JSON.parse(await ler(enviados[0]!.corpo, 'texto')) as { tipo: string; criadoEm: string; itens: unknown[] };
+    expect(dados).toEqual({ tipo: 'fila', criadoEm: AGORA.toISOString(), itens: [OFERTA, { ...OFERTA, arquivo: 'oferta' }] });
+    expect(r.endereco).toBe(`https://links.exemplo.com/f/${CODIGO}`);
+  });
+
+  it('fila vazia ou grande demais não sobe nada', async () => {
+    const { celular, enviados } = montar();
+    await expect(celular.enviarFila([])).rejects.toThrow('A fila está vazia.');
+    await expect(celular.enviarFila(Array.from({ length: 41 }, () => OFERTA))).rejects.toThrow(/até 40/);
+    expect(enviados).toEqual([]);
+  });
+
+  it('erro do Storage vira mensagem em português', async () => {
+    const { celular } = montar({ falharPng: { message: 'new row violates row-level security policy', statusCode: '403' } });
+    await expect(celular.enviarImagem(PNG)).rejects.toThrow('Peça ao admin');
+  });
+});
+
 describe('mensagens de erro', () => {
   it.each([
     [{ status: 413, message: 'Payload too large' }, 'grande demais'],

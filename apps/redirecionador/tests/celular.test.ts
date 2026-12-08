@@ -259,3 +259,77 @@ describe('apoio', () => {
     expect(horarioDeBrasilia(new Date('2026-12-04T21:00:00Z'))).toBe('04/12, 18:00');
   });
 });
+
+describe('fila do celular', () => {
+  const FILA = 'Fila000000000000000001';
+  const ITEM = { imagem: CODIGO, nome: 'Perfume <Floral>', arquivo: 'perfume-feed', whatsapp: 'Oferta zap https://meli.la/1', telegram: 'Oferta tg' };
+  function guardarFila(t: ReturnType<typeof montar>, dados: unknown, modificado: Date | null = new Date('2026-12-03T21:00:00Z')) {
+    t.banco.arquivos.set(`${FILA}.json`, { corpo: typeof dados === 'string' ? dados : JSON.stringify(dados), tipo: 'application/json', modificado });
+  }
+
+  it.each([
+    ['/f/pagina.js', { tipo: 'script-fila' }],
+    [`/f/${FILA}`, { tipo: 'fila', codigo: FILA }],
+    [`/f/${FILA}/`, { tipo: 'fila', codigo: FILA }],
+    ['/f', { tipo: 'invalida' }],
+    ['/f/curto', { tipo: 'invalida' }],
+    [`/f/${FILA}/outra`, { tipo: 'invalida' }],
+  ])('rota %s', (caminho, esperado) => {
+    expect(lerRotaCelular(caminho)).toEqual(esperado);
+  });
+
+  it('mostra cada oferta com a arte, os dois textos e os botões', async () => {
+    const t = montar();
+    guardarFila(t, { tipo: 'fila', criadoEm: '2026-12-03T21:00:00Z', itens: [ITEM, { ...ITEM, nome: 'Conjunto' }] });
+    const r = await t.chamar(`/f/${FILA}`);
+    expect(r.status).toBe(200);
+    expect(r.headers.get('content-security-policy')).toContain("script-src 'self'");
+    expect(r.headers.get('cache-control')).toContain('no-store');
+    const corpo = await r.text();
+    expect(corpo).toContain(`src="/c/${CODIGO}/story.png"`);
+    expect(corpo).toContain('1. Perfume &#60;Floral&#62;');
+    expect(corpo).toContain('2. Conjunto');
+    expect(corpo).toContain('>Oferta zap https://meli.la/1</textarea>');
+    expect(corpo).toContain('>Oferta tg</textarea>');
+    expect(corpo).toContain('Enviar no WhatsApp');
+    expect(corpo).toContain('Enviar no Telegram');
+    expect(corpo).toContain('0 de 2 postadas');
+    expect(corpo).toContain('<script src="/f/pagina.js" defer></script>');
+    expect(corpo).not.toContain('<Floral>');
+  });
+
+  it('item estragado some; lista estragada é "não encontrada"', async () => {
+    const t = montar();
+    guardarFila(t, { tipo: 'fila', criadoEm: 'x', itens: [ITEM, { ...ITEM, imagem: '../x' }, { ...ITEM, whatsapp: 5 }, null] });
+    const corpo = await (await t.chamar(`/f/${FILA}`)).text();
+    expect(corpo).toContain('0 de 1 postadas');
+
+    for (const ruim of ['{oops', { tipo: 'outro', itens: [ITEM] }, { tipo: 'fila', itens: [] }, { tipo: 'fila', itens: Array.from({ length: 41 }, () => ITEM) }]) {
+      const t2 = montar();
+      guardarFila(t2, ruim);
+      const r = await t2.chamar(`/f/${FILA}`);
+      expect(r.status).toBe(404);
+      expect(await r.text()).toContain('Fila não encontrada');
+    }
+  });
+
+  it('vale 24 horas', async () => {
+    const t = montar();
+    guardarFila(t, { tipo: 'fila', criadoEm: 'x', itens: [ITEM] }, new Date('2026-12-01T21:00:00Z'));
+    const r = await t.chamar(`/f/${FILA}`);
+    expect(r.status).toBe(410);
+    expect(await r.text()).toContain('Essa fila expirou');
+  });
+
+  it('fila que não existe', async () => {
+    const r = await montar().chamar(`/f/${FILA}`);
+    expect(r.status).toBe(404);
+  });
+
+  it('script da fila é JavaScript válido e servido como script', async () => {
+    const r = await montar().chamar('/f/pagina.js');
+    expect(r.headers.get('content-type')).toBe('text/javascript; charset=utf-8');
+    const codigo = await r.text();
+    expect(() => new Function(codigo)).not.toThrow();
+  });
+});

@@ -1,7 +1,7 @@
 {
   "name": "@central/redirecionador",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
   "description": "Cloudflare Worker: recebe o clique no link curto, registra e redireciona (24h, independente do PC).",
   "scripts": {

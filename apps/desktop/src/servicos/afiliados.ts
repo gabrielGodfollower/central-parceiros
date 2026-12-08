@@ -7,6 +7,7 @@ import { invoke, isTauri, type InvokeArgs, type InvokeOptions } from '@tauri-app
 import { arteReal, type Arte } from './arte.ts';
 import { clienteSupabase, type Perfil } from './autenticacao.ts';
 import { celularSupabase, type Celular } from './celular.ts';
+import { filaLocal, type Fila } from './fila.ts';
 import type { DadosPerfil, DestinoLinha, PublicacaoLinha, Situacao } from './painel.ts';
 
 export interface OfertaNova {
@@ -122,6 +123,8 @@ export interface Servicos {
   arte: Arte;
   /** "Abrir no celular": story + link do adesivo numa página temporária (24 h). */
   celular: Celular;
+  /** Fila do celular: ofertas preparadas no PC para postar depois pelo celular. */
+  fila: Fila;
 }
 
 /** Mensagem em português para os erros do banco que a pessoa pode encontrar. */
@@ -342,4 +345,4 @@ export const ponteTauri: Ponte = {
     chamar<EnvioTelegram>('telegram_publicar', montarPedidoTelegram({ perfil, canal, legenda }, png)),
 };
 
-export const servicosReais: Servicos = { banco: bancoSupabase, ponte: ponteTauri, arte: arteReal, celular: celularSupabase };
+export const servicosReais: Servicos = { banco: bancoSupabase, ponte: ponteTauri, arte: arteReal, celular: celularSupabase, fila: filaLocal };

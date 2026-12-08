@@ -7,10 +7,12 @@ import { App } from './App.tsx';
 import { PAGINAS } from './componentes/navegacao.ts';
 import type { EnvioTelegram, Servicos, StatusBot } from './servicos/afiliados.ts';
 import { explicarErroLogin, type Acesso, type Autenticacao, type Usuario } from './servicos/autenticacao.ts';
-import type { EnvioCelular } from './servicos/celular.ts';
+import type { EnvioCelular, OfertaDaFila } from './servicos/celular.ts';
+import { criarFila } from './servicos/fila.ts';
 import { DADOS_VAZIOS, type DadosPerfil, type DestinoLinha } from './servicos/painel.ts';
 
 const ENDERECO_CELULAR = 'https://links.exemplo.com/c/Ab3_kQ9-xYz12345678901';
+const ENDERECO_FILA = 'https://links.exemplo.com/f/Fi1_kQ9-xYz12345678901';
 
 // jsdom não implementa showModal/close do <dialog> nem URL.createObjectURL.
 let urls = 0;
@@ -69,6 +71,7 @@ function servicosFalsos(
   let repetidos = op.slugRepetido ?? 0;
   let token = op.token ?? false;
   let links = 0;
+  let imagens = 0;
   const destinos: DestinoLinha[] = structuredClone(op.destinos ?? []);
   const banco = {
     carregarAfiliados: vi.fn(async (): Promise<DadosPorLoja> => op.dados ?? {}),
@@ -131,8 +134,11 @@ function servicosFalsos(
   };
   const celular = {
     enviar: vi.fn(async (_envio: EnvioCelular) => ({ endereco: ENDERECO_CELULAR, expiraEm: new Date('2026-12-04T21:00:00Z') })),
+    enviarImagem: vi.fn(async (_png: Uint8Array<ArrayBuffer>) => ({ codigo: `Img${String(++imagens).padStart(19, '0')}`, expiraEm: new Date(Date.now() + 24 * 60 * 60 * 1000) })),
+    enviarFila: vi.fn(async (_ofertas: OfertaDaFila[]) => ({ endereco: ENDERECO_FILA, expiraEm: new Date(Date.now() + 24 * 60 * 60 * 1000) })),
   };
-  return { banco, ponte, arte, celular } satisfies Servicos;
+  const fila = criarFila(() => localStorage);
+  return { banco, ponte, arte, celular, fila } satisfies Servicos;
 }
 
 async function abrirLogado(acesso?: Acesso, servicos = servicosFalsos()) {
@@ -954,6 +960,64 @@ describe('Nova oferta: abrir no celular', () => {
     await preencherProduto();
     fireEvent.click(screen.getByRole('tab', { name: 'WhatsApp' }));
     expect(painelCanal().queryByRole('button', { name: 'Abrir no celular' })).toBeNull();
+  });
+});
+
+describe('Fila do celular', () => {
+  const botaoFila = () => painelCanal().getByRole('button', { name: /fila do celular/ }) as HTMLButtonElement;
+
+  it('pôr na fila gera os links do WhatsApp e do Telegram, sobe a arte e guarda a oferta', async () => {
+    const servicos = servicosFalsos({ dados: DADOS_ML });
+    await abrirLogado(undefined, servicos);
+    await preencherProduto({ nome: 'Fone Bluetooth XT-500' });
+    fireEvent.click(screen.getByRole('tab', { name: 'WhatsApp' }));
+    await waitFor(() => expect(botaoFila().disabled).toBe(false));
+    fireEvent.click(botaoFila());
+
+    expect((await painelCanal().findByRole('status', {}, { timeout: 3000 })).textContent).toContain('Na fila do celular (1 oferta)');
+    expect(servicos.banco.criarOferta).toHaveBeenCalledTimes(1);
+    expect(servicos.banco.criarLink).toHaveBeenCalledTimes(2);
+    expect(servicos.arte.png).toHaveBeenCalledWith(expect.objectContaining({ formato: 'feed' }));
+    expect(servicos.celular.enviarImagem).toHaveBeenCalledTimes(1);
+    const [item] = servicos.fila.listar(PERFIL.id);
+    expect(item).toMatchObject({ nome: 'Fone Bluetooth XT-500', loja: 'mercadolivre', arquivo: 'fone-bluetooth-xt-500-feed', imagem: 'Img0000000000000000001' });
+    expect(item!.whatsapp).not.toContain(LINK_PENDENTE);
+    expect(item!.telegram).not.toContain(LINK_PENDENTE);
+    expect(item!.whatsapp).toContain('Fone Bluetooth XT-500');
+    // A mesma arte não entra duas vezes.
+    expect(botaoFila().textContent).toBe('Na fila do celular');
+    expect(botaoFila().disabled).toBe(true);
+  });
+
+  it('a tela da fila lista, tira e abre o QR code com todas as ofertas', async () => {
+    const servicos = servicosFalsos({ dados: DADOS_ML });
+    const base = { perfilId: PERFIL.id, loja: 'mercadolivre' as const, expiraEm: new Date(Date.now() + 20 * 60 * 60 * 1000).toISOString(), arquivo: 'x-feed' };
+    servicos.fila.adicionar({ ...base, imagem: 'Img0000000000000000001', nome: 'Perfume Floral', whatsapp: 'zap 1', telegram: 'tg 1' });
+    servicos.fila.adicionar({ ...base, imagem: 'Img0000000000000000002', nome: 'Conjunto Linho', whatsapp: 'zap 2', telegram: 'tg 2' });
+    servicos.fila.adicionar({ ...base, perfilId: 'outro', imagem: 'Img0000000000000000003', nome: 'De outro perfil', whatsapp: 'z', telegram: 't' });
+    await abrirLogado(undefined, servicos);
+    fireEvent.click(screen.getByRole('button', { name: 'Fila do celular' }));
+    expect(await screen.findByText('1. Perfume Floral')).toBeTruthy();
+    expect(screen.getByText('2. Conjunto Linho')).toBeTruthy();
+    expect(screen.queryByText(/De outro perfil/)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar Conjunto Linho da fila' }));
+    expect(screen.queryByText(/Conjunto Linho/)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir fila no celular' }));
+    const dialogo = within(await screen.findByRole('dialog', { name: 'Abrir fila no celular' }));
+    expect(servicos.celular.enviarFila).toHaveBeenCalledWith([
+      { imagem: 'Img0000000000000000001', nome: 'Perfume Floral', arquivo: 'x-feed', whatsapp: 'zap 1', telegram: 'tg 1' },
+    ]);
+    expect((dialogo.getByLabelText('Endereço da fila no celular') as HTMLTextAreaElement).value).toBe(ENDERECO_FILA);
+    expect(dialogo.getByRole('img', { name: 'QR code da fila no celular' })).toBeTruthy();
+  });
+
+  it('fila vazia não abre nada', async () => {
+    await abrirLogado(undefined, servicosFalsos());
+    fireEvent.click(screen.getByRole('button', { name: 'Fila do celular' }));
+    expect(await screen.findByText('A fila está vazia')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Abrir fila no celular' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
 

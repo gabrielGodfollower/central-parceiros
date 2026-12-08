@@ -46,7 +46,7 @@ mesmo QR code (não manda de novo). Mudou a arte ou gerou outro link: manda um n
 ## Depois do merge
 
 O Worker precisa ser publicado de novo para ganhar a página: **Actions → Publicar redirecionador → Run
-workflow** (passo 4 de `docs/publicar-redirecionador.md`). Em `/saude`, a versão passa a ser `0.4.0`.
+workflow** (passo 4 de `docs/publicar-redirecionador.md`). Em `/saude`, a versão passa a ser `0.4.0` (ou mais nova: `0.5.0` já traz também a [fila do celular](fila-do-celular.md)).
 A migração do Storage já foi aplicada no Supabase.
 
 ## Testes

@@ -8,6 +8,7 @@ import { Canais } from './telas/Canais.tsx';
 import { Configuracoes } from './telas/Configuracoes.tsx';
 import { Dashboard } from './telas/Dashboard.tsx';
 import { Entrar } from './telas/Entrar.tsx';
+import { FilaCelular } from './telas/FilaCelular.tsx';
 import { NovaOferta } from './telas/NovaOferta.tsx';
 import { Ofertas } from './telas/Ofertas.tsx';
 import { Publicacoes } from './telas/Publicacoes.tsx';
@@ -111,6 +112,7 @@ function Programa({ auth, servicos }: { auth: Autenticacao; servicos: Servicos }
           {pagina === 'nova' && (
             <NovaOferta perfil={perfil} servicos={servicos} link={rascunhoLink} aoMudarLink={setRascunhoLink} irPara={setPagina} />
           )}
+          {pagina === 'fila' && <FilaCelular perfil={perfil} servicos={servicos} irParaNovaOferta={irParaNova} />}
           {pagina === 'ofertas' && <Ofertas perfil={perfil} servicos={servicos} irParaNovaOferta={irParaNova} />}
           {pagina === 'canais' && <Canais perfil={perfil} servicos={servicos} irParaNovaOferta={irParaNova} />}
           {pagina === 'publicacoes' && <Publicacoes perfil={perfil} servicos={servicos} irParaNovaOferta={irParaNova} />}
