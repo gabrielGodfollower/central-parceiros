@@ -90,7 +90,9 @@ export function NovaOferta(props: {
   const [textoCopiado, setTextoCopiado] = useState(false);
   const [previa, setPrevia] = useState<{ formato: 'story' | 'feed'; url: string } | null>(null);
   const [erroPrevia, setErroPrevia] = useState(false);
-  const [ocupado, setOcupado] = useState<'salvar' | 'copiar' | 'celular' | 'telegram' | null>(null);
+  const [ocupado, setOcupado] = useState<'salvar' | 'copiar' | 'celular' | 'telegram' | 'fila' | null>(null);
+  /** Arte que já entrou na fila do celular (a mesma arte não entra duas vezes). */
+  const [naFila, setNaFila] = useState<DadosArte | null>(null);
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const [salvo, setSalvo] = useState<Salvo | null>(null);
   const [noCelular, setNoCelular] = useState<NoCelular | null>(null);
@@ -333,35 +335,49 @@ export function NovaOferta(props: {
     else if (!precoAntes.ok) pendencia = { texto: 'Confira o preço antes (ex.: 299,00) ou deixe em branco.' };
   }
 
+  /** Gera o link de um canal. `oferta` evita criar duas ofertas quando gera mais de um canal seguido. */
+  async function gerarLinkPara(canal: CanalTipo, oferta: { id: string | null }): Promise<LinkGerado> {
+    if (!lido || !perfil || !preco.ok || !precoAntes.ok) throw new Error('Confira o produto antes de gerar o link.');
+    const novo = await gerarLinkDoCanal(
+      {
+        perfil,
+        canal,
+        leitura: lido,
+        produto: { nome, preco: preco.valor, precoAnterior: precoAntes.valor, cupom: cupom || null },
+        dados: afiliados?.[lido.loja],
+        comoEsta: usarColado,
+        ofertaId: oferta.id,
+      },
+      {
+        banco: servicos.banco,
+        ponte: servicos.ponte,
+        aoCriarOferta: (id) => {
+          oferta.id = id;
+          setOfertaId(id);
+        },
+      },
+    );
+    // Texto já editado: troca o "(gere o link do canal)" ou o link antigo pelo novo.
+    if (canal === 'whatsapp' || canal === 'telegram') {
+      const antigo = gerados[canal]?.publico;
+      setTextos((t) => {
+        const atual = t[canal];
+        if (atual === undefined) return t;
+        const trocado = atual.split(LINK_PENDENTE).join(novo.publico);
+        return { ...t, [canal]: antigo ? trocado.split(antigo).join(novo.publico) : trocado };
+      });
+    }
+    setGerados((g) => ({ ...g, [canal]: novo }));
+    return novo;
+  }
+
   async function gerar() {
     if (!lido || !perfil || pendencia || !preco.ok || !precoAntes.ok) return;
     setGerando(true);
     setErroLink(null);
     setCopiado(false);
     try {
-      const novo = await gerarLinkDoCanal(
-        {
-          perfil,
-          canal: aba,
-          leitura: lido,
-          produto: { nome, preco: preco.valor, precoAnterior: precoAntes.valor, cupom: cupom || null },
-          dados: afiliados?.[lido.loja],
-          comoEsta: usarColado,
-          ofertaId,
-        },
-        { banco: servicos.banco, ponte: servicos.ponte, aoCriarOferta: setOfertaId },
-      );
-      // Texto já editado: troca o "(gere o link do canal)" ou o link antigo pelo novo.
-      if (canalTexto) {
-        const antigo = gerados[canalTexto]?.publico;
-        setTextos((t) => {
-          const atual = t[canalTexto];
-          if (atual === undefined) return t;
-          const trocado = atual.split(LINK_PENDENTE).join(novo.publico);
-          return { ...t, [canalTexto]: antigo ? trocado.split(antigo).join(novo.publico) : trocado };
-        });
-      }
-      setGerados((g) => ({ ...g, [aba]: novo }));
+      await gerarLinkPara(aba, { id: ofertaId });
     } catch (e) {
       setErroLink(e instanceof Error ? e.message : 'Não foi possível gerar o link.');
     } finally {
@@ -469,6 +485,44 @@ export function NovaOferta(props: {
       setCopiaParceira('ok');
     } catch {
       setCopiaParceira('erro');
+    }
+  }
+
+  /**
+   * Fila do celular: gera os links do WhatsApp e do Telegram que faltarem, manda a arte para a nuvem
+   * e guarda a oferta na fila deste computador. À noite, a página do celular mostra a fila inteira.
+   */
+  async function porNaFila() {
+    if (!perfil || !lido || !calculo || !dadosArte || arteBloqueio || pendencia || naFila === dadosArte) return;
+    setOcupado('fila');
+    setAviso(null);
+    try {
+      const oferta = { id: ofertaId };
+      const textoFinal: Record<CanalTexto, string> = { whatsapp: '', telegram: '' };
+      for (const canal of ['whatsapp', 'telegram'] as const) {
+        const link = gerados[canal] ?? (await gerarLinkPara(canal, oferta));
+        const editado = textos[canal];
+        textoFinal[canal] = editado !== undefined ? editado.split(LINK_PENDENTE).join(link.publico) : TEXTO_DO_CANAL[canal](calculo, link.publico);
+      }
+      const png = await servicos.arte.png(dadosArte);
+      const imagemNaNuvem = await servicos.celular.enviarImagem(png);
+      servicos.fila.adicionar({
+        perfilId: perfil.id,
+        loja: lido.loja,
+        imagem: imagemNaNuvem.codigo,
+        expiraEm: imagemNaNuvem.expiraEm.toISOString(),
+        nome: nome.trim(),
+        arquivo: `${nomeDeArquivo(nome)}-feed`,
+        whatsapp: textoFinal.whatsapp,
+        telegram: textoFinal.telegram,
+      });
+      setNaFila(dadosArte);
+      const total = servicos.fila.listar(perfil.id).length;
+      setAviso({ tipo: 'ok', texto: `Na fila do celular (${total} ${total === 1 ? 'oferta' : 'ofertas'}). Quando for postar, abra a Fila do celular e leia o QR code.` });
+    } catch (e) {
+      setAviso({ tipo: 'erro', texto: e instanceof Error ? e.message : 'Não consegui pôr a oferta na fila.' });
+    } finally {
+      setOcupado(null);
     }
   }
 
@@ -873,6 +927,20 @@ export function NovaOferta(props: {
                   onClick={() => void copiarTexto()}
                 >
                   {textoCopiado ? 'Texto copiado' : 'Copiar texto'}
+                </button>
+              )}
+              {canalTexto && (
+                <button
+                  type="button"
+                  disabled={!!arteBloqueio || !!pendencia || !!ocupado || gerando || naFila === dadosArte}
+                  title={
+                    arteBloqueio ??
+                    pendencia?.texto ??
+                    (naFila === dadosArte ? 'Esta arte já está na fila do celular.' : 'Gera os links do WhatsApp e do Telegram e guarda a oferta para postar depois pelo celular.')
+                  }
+                  onClick={() => void porNaFila()}
+                >
+                  {ocupado === 'fila' ? 'Pondo na fila…' : naFila === dadosArte ? 'Na fila do celular' : 'Pôr na fila do celular'}
                 </button>
               )}
               {aba === 'telegram' && (

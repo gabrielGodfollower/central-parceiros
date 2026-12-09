@@ -40,6 +40,8 @@ printf '{"link":"http://127.0.0.1:%s/ta-st","nome":"fone-story","criadoEm":"agor
 cp "$storage/$codigo.png" "$storage/$vencido.png"
 cp "$storage/$codigo.json" "$storage/$vencido.json"
 touch -d '2 days ago' "$storage/$vencido.png" "$storage/$vencido.json"
+fila='Fila000000000000000001'
+printf '{"tipo":"fila","criadoEm":"agora","itens":[{"imagem":"%s","nome":"Perfume <Floral>","arquivo":"perfume-feed","whatsapp":"Oferta zap","telegram":"Oferta tg"}]}' "$codigo" >"$storage/$fila.json"
 
 setsid node "$raiz/apps/redirecionador/e2e/supabase-falso.mjs" "$url" "$porta_banco" "$storage" &
 pids+=($!)
@@ -70,7 +72,7 @@ esperar_cliques() { # condição, quantidade (o clique é gravado em segundo pla
 celular='Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 357.0.0.25.101'
 destino='https://s.shopee.com.br/abc?smtt=1'
 
-confere "saúde" '{"ok":true,"servico":"redirecionador","versao":"0.4.0","configurado":true}' "$(curl -s "$w/saude")"
+confere "saúde" '{"ok":true,"servico":"redirecionador","versao":"0.5.0","configurado":true}' "$(curl -s "$w/saude")"
 confere "primeiro clique redireciona" "302 $destino" "$(abrir -A "$celular" -e 'https://l.instagram.com/?u=x' "$w/ta-st")"
 esperar_cliques "tipo = 'valido'" 1
 confere "clique gravado com aparelho e origem (só domínio)" "1" "$(contar "tipo = 'valido' and aparelho = 'celular' and origem = 'l.instagram.com'")"
@@ -110,6 +112,11 @@ confere "celular: validade em horário de Brasília" "1" "$(grep -cE 'Disponíve
 confere "celular: imagem vem igual ao arquivo" "$(sha256sum <"$storage/$codigo.png")" "$(curl -s "$w/c/$codigo/story.png" | sha256sum)"
 confere "celular: imagem como PNG" "image/png" "$(curl -s -o /dev/null -w '%{content_type}' "$w/c/$codigo/story.png")"
 confere "celular: script da página" "200" "$(status "$w/c/pagina.js")"
+fila_pagina="$(curl -s -A "$celular" "$w/f/$fila")"
+confere "fila: página abre" "200" "$(status -A "$celular" "$w/f/$fila")"
+confere "fila: mostra a arte da oferta" "1" "$(grep -c "src=\"/c/$codigo/story.png\"" <<<"$fila_pagina")"
+confere "fila: nome escapado" "1" "$(grep -c '1. Perfume &#60;Floral&#62;' <<<"$fila_pagina")"
+confere "fila: script da página" "200" "$(status "$w/f/pagina.js")"
 confere "celular: story de dois dias atrás expirou" "410" "$(status "$w/c/$vencido")"
 confere "celular: imagem vencida também" "410" "$(status "$w/c/$vencido/story.png")"
 confere "celular: código que não existe" "404" "$(status "$w/c/Naoexiste000000000000_")"

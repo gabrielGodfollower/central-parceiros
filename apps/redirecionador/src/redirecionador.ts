@@ -25,7 +25,7 @@ import { classificarAcesso, origemDoAcesso, paisDoAcesso } from './classificar.t
 import { PAGINA_ENCERRADA, PAGINA_INDISPONIVEL, PAGINA_NAO_ENCONTRADO } from './paginas.ts';
 import { registrarClique, type Buscar, type Clique, type ConfigSupabase, type DestinoLink } from './supabase.ts';
 
-export const VERSAO = '0.4.0';
+export const VERSAO = '0.5.0';
 
 /** Clique na hora (pessoa esperando) e em segundo plano / fila. */
 export const TEMPO_LIMITE_MS = { naHora: 3000, emSegundoPlano: 8000 } as const;

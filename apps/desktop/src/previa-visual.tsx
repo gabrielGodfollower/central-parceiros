@@ -1,6 +1,7 @@
 // Só para conferência visual: `pnpm dev` e abrir http://localhost:1420/previa.html (ou ?entrar para a tela de login): abre o programa logado com uma conta de mentira.
 // ?configurado = lojas já preenchidas (Amazon e Mercado Livre); sem ele, tudo pendente.
 // A arte é a de verdade (mesmo desenho do programa); salvar baixa o PNG pelo navegador.
+import { filaLocal } from './servicos/fila.ts';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
@@ -66,7 +67,10 @@ const servicos: Servicos = {
       await new Promise((r) => setTimeout(r, 400));
       return { endereco: `${ENDERECO_LINKS}/c/${sortearCodigo()}`, expiraEm: new Date(Date.now() + 24 * 60 * 60 * 1000) };
     },
+    enviarImagem: async () => ({ codigo: sortearCodigo(), expiraEm: new Date(Date.now() + 24 * 60 * 60 * 1000) }),
+    enviarFila: async () => ({ endereco: `${ENDERECO_LINKS}/f/${sortearCodigo()}`, expiraEm: new Date(Date.now() + 24 * 60 * 60 * 1000) }),
   },
+  fila: filaLocal,
 };
 aplicarTemaSalvo();
 naoAbrirArquivoArrastado();

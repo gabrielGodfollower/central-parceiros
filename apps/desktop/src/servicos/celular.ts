@@ -24,9 +24,32 @@ export interface StoryNoCelular {
   expiraEm: Date;
 }
 
+/** Arte de uma oferta da fila, já na pasta temporária (a página do celular mostra por /c/<codigo>/story.png). */
+export interface ImagemNoCelular {
+  codigo: string;
+  expiraEm: Date;
+}
+
+/** Uma oferta da fila como vai para a página do celular. */
+export interface OfertaDaFila {
+  imagem: string;
+  nome: string;
+  /** Nome do arquivo quando salvar a imagem, sem ".png". */
+  arquivo: string;
+  whatsapp: string;
+  telegram: string;
+}
+
 export interface Celular {
   enviar(envio: EnvioCelular): Promise<StoryNoCelular>;
+  /** Fila do celular: sobe só a arte de uma oferta. */
+  enviarImagem(png: Uint8Array<ArrayBuffer>): Promise<ImagemNoCelular>;
+  /** Fila do celular: sobe a lista e devolve a página /f/<codigo>. */
+  enviarFila(ofertas: OfertaDaFila[]): Promise<StoryNoCelular>;
 }
+
+/** Limite da lista que vai para o celular (a página e o Worker recusam acima disso). */
+export const MAXIMO_FILA = 40;
 
 type ErroStorage = { message?: string; status?: number; statusCode?: string } | null;
 
@@ -87,7 +110,48 @@ export function criarCelular(
     if (vencidos.length) await p.remove(vencidos);
   }
 
+  async function subirPng(p: PastaStorage, codigo: string, png: Uint8Array<ArrayBuffer>) {
+    let r: { error: ErroStorage };
+    try {
+      r = await p.upload(`${codigo}.png`, new Blob([png], { type: 'image/png' }), { cacheControl: '3600', upsert: false, contentType: 'image/png' });
+    } catch (e) {
+      throw new Error(explicarErroCelular(e));
+    }
+    if (r.error) throw new Error(explicarErroCelular(r.error));
+  }
+
   return {
+    async enviarImagem(png) {
+      const p = pasta();
+      const codigo = sortear();
+      const criadoEm = agora();
+      await subirPng(p, codigo, png);
+      void limparVencidos(p, criadoEm.getTime() - VALIDADE_CELULAR_MS).catch(() => undefined);
+      return { codigo, expiraEm: new Date(criadoEm.getTime() + VALIDADE_CELULAR_MS) };
+    },
+
+    async enviarFila(ofertas) {
+      if (ofertas.length === 0) throw new Error('A fila está vazia.');
+      if (ofertas.length > MAXIMO_FILA) throw new Error(`A fila aceita até ${MAXIMO_FILA} ofertas de uma vez.`);
+      const p = pasta();
+      const codigo = sortear();
+      const criadoEm = agora();
+      const itens = ofertas.map((o) => ({ ...o, arquivo: NOME_VALIDO.test(o.arquivo) ? o.arquivo : 'oferta' }));
+      const dados = JSON.stringify({ tipo: 'fila', criadoEm: criadoEm.toISOString(), itens });
+      let r: { error: ErroStorage };
+      try {
+        r = await p.upload(`${codigo}.json`, new Blob([dados], { type: 'application/json' }), {
+          cacheControl: '3600',
+          upsert: false,
+          contentType: 'application/json',
+        });
+      } catch (e) {
+        throw new Error(explicarErroCelular(e));
+      }
+      if (r.error) throw new Error(explicarErroCelular(r.error));
+      return { endereco: `${endereco}/f/${codigo}`, expiraEm: new Date(criadoEm.getTime() + VALIDADE_CELULAR_MS) };
+    },
+
     async enviar({ png, link, nome }) {
       const p = pasta();
       const codigo = sortear();

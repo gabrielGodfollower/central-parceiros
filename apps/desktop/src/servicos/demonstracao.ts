@@ -3,6 +3,7 @@
 // nada vai para o Supabase nem para a nuvem. A tela mostra uma faixa "Demonstração" o tempo todo.
 // Arte e "Salvar em PNG" são os de verdade (o arquivo é gravado no computador).
 
+import { criarFila } from './fila.ts';
 import type { CanalTipo, LojaId } from '@central/contratos';
 import { ADAPTADORES, type DadosLoja, type DadosPorLoja } from '@central/lojas';
 import { gerarSlug } from '@central/nucleo';
@@ -242,10 +243,16 @@ export const celularDemo: Celular = {
   async enviar() {
     throw new Error('Na demonstração o story não vai para a nuvem. Use "Salvar story em PNG".');
   },
+  async enviarImagem() {
+    throw new Error('Na demonstração nada vai para a nuvem.');
+  },
+  async enviarFila() {
+    throw new Error('Na demonstração nada vai para a nuvem.');
+  },
 };
 
 export function servicosDemo(real: { ponte: Ponte; arte: Arte }, agora?: () => Date): Servicos {
-  return { banco: bancoDemo(agora), ponte: ponteDemo(real.ponte), arte: real.arte, celular: celularDemo };
+  return { banco: bancoDemo(agora), ponte: ponteDemo(real.ponte), arte: real.arte, celular: celularDemo, fila: criarFila(() => null) };
 }
 
 export function autenticacaoDemo(apelido: string): Autenticacao {
